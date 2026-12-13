@@ -2,7 +2,7 @@
 <html lang="ca">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>Jocs en català — Viquipèdia, Connexions, SET, Parauleta i Mot a mot</title>
 <style>
 :root{
@@ -12,6 +12,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
 .hub{position:sticky;top:0;z-index:200;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;justify-content:center}
+.hub.ped-active{position:relative}
 .nav{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:10px;border:1px solid var(--line);max-width:720px;width:100%;overflow-x:auto}
 .tab{flex:1 0 auto;border:0;background:0;color:var(--muted);font:700 .82rem/1 inherit;padding:9px 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
 .tab.active{background:var(--text);color:#fff}
@@ -117,9 +118,10 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .ped-options-content p,.ped-help p{margin:8px 0;line-height:1.45}
 .ped-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-size:.82rem;color:var(--muted)}
 #panel-pedantle .in-row input{min-width:0}
+#pedEntry{position:sticky;top:0;z-index:100;width:100%;background:var(--bg);padding:8px 0;margin:-8px 0}
 @media(max-width:460px){.ped-actions{width:100%;margin-left:0}.ped-actions .btn{flex:1}.ped-meta{flex-wrap:wrap}}
 .ped-title{font-size:1.15rem;font-weight:800;margin:0 0 10px;line-height:1.6}
-.ped-body{font-size:.9rem;line-height:1.9;max-height:52vh;overflow:auto;padding-right:4px}
+.ped-body{font-size:.9rem;line-height:1.9}
 .blk{background:#e3e6e0;color:transparent;border-radius:4px;padding:1px 0;user-select:none;border-bottom:1px solid #c9cec4}
 .blk.sim,.blk.syn,.blk.sem{position:relative;color:transparent}
 .blk.sim{background:#fff3cd;border-color:#e0b95e}
@@ -132,6 +134,8 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .ped-table{width:100%;border-collapse:collapse;font-size:.82rem}
 .ped-table th,.ped-table td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .ped-feedback{width:100%;min-height:1.4em;font-size:.9rem;font-weight:700;color:var(--muted)}
+.ped-feedback:empty{display:none}
+.ped-feedback.follow{position:sticky;top:var(--ped-entry-height,49px);z-index:99;background:var(--bg)}
 .ped-feedback.hit{color:var(--ok)}
 .ped-feedback.similar{color:var(--warn)}
 .ped-filters{width:100%;font-size:.82rem;color:var(--muted)}
@@ -150,7 +154,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
 </style>
 </head>
 <body>
-<div class="hub">
+<div class="hub ped-active">
   <nav class="nav" aria-label="Selector de jocs">
     <button class="tab active" data-g="pedantle">Viquipèdia</button>
     <button class="tab" data-g="connexions">Connexions</button>
@@ -324,7 +328,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
     <div id="pedShareStatus" role="status" aria-live="polite"></div>
     <button class="btn" id="pedShareClose" style="margin-top:12px">Tanca</button>
   </dialog>
-  <div class="in-row">
+  <div class="in-row" id="pedEntry">
     <input id="pedInput" type="text" autocomplete="off" aria-label="Mot per provar a Viquipèdia" placeholder="Prova un mot (p. ex., història, riu, ciutat…)">
     <button class="btn pri" id="pedSend">PROVAR</button>
   </div>
@@ -437,8 +441,10 @@ function levenshtein(a,b){
 }
 
 let activeGame = "pedantle";
+const hub=document.querySelector(".hub");
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
   activeGame = btn.dataset.g;
+  hub.classList.toggle("ped-active",activeGame==="pedantle");
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + activeGame));
 }));
@@ -1772,6 +1778,7 @@ $("resetConfirm").onclick=()=>{
 /* ==================== 5. VIQUIPÈDIA ==================== */
 (() => {
   let title="", tokens=[], revealed=new Set(), hints=new Map(), tries=0, hits=0, solved=false, hist=[], topPool=[], busy=false, round=0;
+  let feedbackSequence=0;
   const topicTypes={
     people:new Set(["Q5"]),
     places:new Set(["Q515","Q6256","Q8502","Q23442","Q4022","Q486972"]),
@@ -1786,7 +1793,16 @@ $("resetConfirm").onclick=()=>{
   const classifiedArticles=new Map();
   const topicPools=new Map();
   const noTopicResults="No s'han trobat articles d'aquest tema amb aquests filtres entre els primers resultats.";
-  const feedback=(message,kind="")=>{ $("pedFeedback").textContent=message; $("pedFeedback").className="ped-feedback"+(kind?" "+kind:""); };
+  const entry=$("pedEntry"), feedbackEl=$("pedFeedback");
+  const updateEntryHeight=()=>feedbackEl.style.setProperty("--ped-entry-height",`${entry.getBoundingClientRect().height}px`);
+  updateEntryHeight();
+  new ResizeObserver(updateEntryHeight).observe(entry);
+  let feedbackTimer;
+  const feedback=(message,kind="")=>{
+    clearTimeout(feedbackTimer);
+    feedbackEl.textContent=message; feedbackEl.className="ped-feedback"+(kind?" "+kind:"")+(message?" follow":"");
+    if(message) feedbackTimer=setTimeout(()=>feedbackEl.classList.remove("follow"),3000);
+  };
   const escapeHtml=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const validPageId=id=>Number.isSafeInteger(id)&&id>0&&id<=0xffffffff;
   const encodeArticleCode=id=>`V1-${((id^0x9e3779b9)>>>0).toString(36).toUpperCase()}-${String(id%97).padStart(2,"0")}`;
@@ -2016,7 +2032,14 @@ $("resetConfirm").onclick=()=>{
   async function guess(){
     if(!title||solved||busy) return;
     const raw=$("pedInput").value.trim(), k=norm(raw); if(!k)return;
-    const current=round, words=new Map(raw.split(/\s+/).map(w=>[norm(w),w]).filter(([w])=>w));
+    const current=round, currentFeedback=++feedbackSequence, words=new Map(raw.split(/\s+/).map(w=>[norm(w),w]).filter(([w])=>w));
+    const previousWords=new Set(hist.flatMap(h=>h.w.split(/\s+/).map(norm)));
+    const repeated=[];
+    for(const [w,original] of words){
+      if(previousWords.has(w)){ repeated.push(original); words.delete(w); }
+    }
+    const repeatMessage=repeated.length?`Ja ${repeated.length===1?"havies provat":"havies provat aquests mots"}: ${repeated.join(", ")}.`:"";
+    if(!words.size){ $("pedInput").value=""; feedback(repeatMessage); return; }
     busy=true; $("pedSend").disabled=true;
     tries++;
     let totalCount=0, simHits=0, synHits=0, semHits=0, synonymError=false, semanticError=false;
@@ -2033,7 +2056,7 @@ $("resetConfirm").onclick=()=>{
     if(k===norm(title)||(tWords.length>0&&tWords.every(w=>revealed.has(w)))){ solved=true; revealed.add(norm(title)); }
     const entry={w:raw,c:totalCount,s:0,syn:0,sem:0}; hist.unshift(entry);
     $("pedInput").value="";
-    feedback(totalCount?`Encert! ${totalCount} ${totalCount===1?"aparició":"aparicions"} al títol o a l'article.`:"Buscant paraules semblants…",totalCount?"hit":"");
+    feedback([repeatMessage,totalCount?`Encert! ${totalCount} ${totalCount===1?"aparició":"aparicions"} al títol o a l'article.`:"Buscant paraules semblants…"].filter(Boolean).join(" · "),totalCount?"hit":"");
     render();
     if(solved) {
       $("pedTitle").innerHTML=`<span class="rev">${escapeHtml(title)}</span> <small style="color:var(--ok)">— Trobat en ${tries} ${tries===1?"intent":"intents"}!</small>`;
@@ -2048,31 +2071,34 @@ $("resetConfirm").onclick=()=>{
       const missingWords=new Set(missing.map(([w])=>w));
       const priority={sem:1,sim:2,syn:3};
       const localMatches=new Map();
-      const setHint=(hn,kind,w)=>{
-        if(priority[kind]>=(priority[hints.get(hn)?.kind]||0)) hints.set(hn,{kind,label:`~${w}`});
+      const setHint=(hn,kind,w,score=0)=>{
+        const previous=hints.get(hn), oldPriority=priority[previous?.kind]||0;
+        if(priority[kind]>oldPriority||(priority[kind]===oldPriority&&(kind!=="sem"||score>previous.score)))
+          hints.set(hn,{kind,label:`~${w}`,score});
       };
       for(const [w] of words){
         const source=model?.index.get(w);
         allHidden.forEach(hn=>{
           if(revealed.has(hn)) return;
           const target=model?.index.get(hn);
-          const related=w.length>=4&&hn.length>=4&&source!==undefined&&target!==undefined&&model.similarity(source,target)>=0.55;
-          const kind=missingWords.has(w)&&isSimilarWord(w,hn)?"sim":related?"sem":"";
+          const score=w.length>=4&&hn.length>=4&&source!==undefined&&target!==undefined?model.similarity(source,target):0;
+          const kind=missingWords.has(w)&&isSimilarWord(w,hn)?"sim":score>=0.55?"sem":"";
           if(!kind) return;
           if(kind==="sim") simHits++; else semHits++;
           localMatches.set(`${w}|${hn}`,kind);
-          setHint(hn,kind,w);
+          setHint(hn,kind,w,score);
         });
       }
       const updateFeedback=()=>{
         entry.s=simHits; entry.syn=synHits; entry.sem=semHits;
-        const details=[totalCount?`Encert! ${totalCount} ${totalCount===1?"aparició":"aparicions"}`:"",
+        const details=[repeatMessage,totalCount?`Encert! ${totalCount} ${totalCount===1?"aparició":"aparicions"}`:"",
           synHits?`${synHits} ${synHits===1?"possible sinònim":"possibles sinònims"}`:"",
           simHits?`${simHits} ${simHits===1?"semblant":"semblants"} en l'escriptura`:"",
           semHits?`${semHits} ${semHits===1?"possible relació semàntica":"possibles relacions semàntiques"}`:"",
           synonymError?"No s'han pogut consultar els sinònims.":"",
-          semanticError?"No s'ha pogut carregar el model semàntic.":""].filter(Boolean);
-        if(hist[0]===entry) feedback(details.join(" · ")||"Cap coincidència. Prova un altre mot.",totalCount?"hit":synHits||simHits||semHits?"similar":"");
+          semanticError?"No s'ha pogut carregar el model semàntic.":"",
+          !totalCount&&!synHits&&!simHits&&!semHits&&!synonymError&&!semanticError?"Cap coincidència. Prova un altre mot.":""].filter(Boolean);
+        if(hist[0]===entry&&currentFeedback===feedbackSequence) feedback(details.join(" · "),totalCount?"hit":synHits||simHits||semHits?"similar":"");
         render();
       };
       updateFeedback();
