@@ -1,0 +1,60 @@
+{
+  "name": "Jocs en català — Viquipèdia, Connexions, SET, Parauleta i Mot a mot",
+  "short_name": "Jocs en català",
+  "description": "Col·lecció de jocs de paraules, lògica i coneixement en català: Viquipèdia, Connexions, SET, Parauleta i Mot a mot.",
+  "lang": "ca",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f4ef",
+  "theme_color": "#ffffff",
+  "orientation": "portrait-primary",
+  "categories": ["games", "word", "puzzle", "education"],
+  "icons": [
+    {
+      "src": "favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Viquipèdia",
+      "short_name": "Viquipèdia",
+      "description": "Descobreix l'article paraula a paraula",
+      "url": "./#panel-pedantle"
+    },
+    {
+      "name": "Connexions",
+      "short_name": "Connexions",
+      "description": "Agrupa 4 mots per categoria",
+      "url": "./#panel-connexions"
+    },
+    {
+      "name": "Parauleta",
+      "short_name": "Parauleta",
+      "description": "Endevina el mot de 5 lletres",
+      "url": "./#panel-wordle"
+    },
+    {
+      "name": "Mot a mot",
+      "short_name": "Mot a mot",
+      "description": "Troba el mot secret per semblança semàntica",
+      "url": "./#panel-contexto"
+    }
+  ]
+}
