@@ -539,6 +539,23 @@ async function fetchJson(url,service,timeout=10000){
   }finally{ clearTimeout(timer); }
 }
 const hasCatalanSection=text=>/^==[ \t]*Català[ \t]*==[ \t]*$/m.test(text);
+const isRateLimited=(error,service="Viccionari")=>error?.message===`${service}: HTTP 429`;
+// Retorna l'extracte de la pàgina, o "" si no existeix; llança un error si la resposta és incompleta.
+async function wiktionaryExtract(title,redirects=false){
+  const params=new URLSearchParams({action:"query",prop:"extracts",explaintext:"1",titles:title,format:"json",origin:"*"});
+  if(redirects) params.set("redirects","1");
+  const data=await fetchJson(`https://ca.wiktionary.org/w/api.php?${params}`,"Viccionari");
+  if(data.error||!data.query?.pages||typeof data.query.pages!=="object") throw new Error(data.error?.info||"Resposta incompleta del Viccionari.");
+  const pages=Object.values(data.query.pages);
+  if(pages.length!==1||!pages[0]||(!Object.hasOwn(pages[0],"missing")&&typeof pages[0].extract!=="string")) throw new Error("Resposta incompleta del Viccionari.");
+  return typeof pages[0].extract==="string"?pages[0].extract:"";
+}
+const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dailyIndex=(date,length)=>{
+  const [year,month,day]=date.split("-").map(Number), days=Math.floor(Date.UTC(year,month-1,day)/86400000);
+  return (days%length+length)%length;
+};
+const formatTime=sec=>`${String(sec/60|0).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`;
 function saveProgress(key,state,statusId){
   try{
     localStorage.setItem(key,JSON.stringify(state));
@@ -566,6 +583,7 @@ function levenshtein(a,b){
 let activeGame = "pedantle";
 const hub=document.querySelector(".hub");
 const tabs=[...document.querySelectorAll(".tab")];
+const gameSlugs={pedantle:"viquipedia",connexions:"connexions",set:"set",wordle:"parauleta",contexto:"mot-a-mot"};
 function selectGame(btn){
   activeGame = btn.dataset.g;
   hub.classList.toggle("ped-active",activeGame==="pedantle");
@@ -573,12 +591,13 @@ function selectGame(btn){
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + activeGame));
 }
 function selectGameFromHash(){
-  const btn=tabs.find(tab => location.hash==="#panel-"+tab.dataset.g);
+  const hash=location.hash.slice(1);
+  const btn=tabs.find(tab => hash===gameSlugs[tab.dataset.g] || hash==="panel-"+gameSlugs[tab.dataset.g] || hash==="panel-"+tab.dataset.g);
   if(btn) selectGame(btn);
 }
 tabs.forEach(btn => btn.addEventListener("click", () => {
   selectGame(btn);
-  history.replaceState(history.state,"","#panel-"+activeGame);
+  history.replaceState(history.state,"","#"+gameSlugs[activeGame]);
 }));
 window.addEventListener("hashchange",selectGameFromHash);
 selectGameFromHash();
@@ -592,6 +611,7 @@ const openModal = (title, desc, emojis, onShare, onNext, nextLabel="Següent") =
 const closeModal = () => $("modalBg").classList.remove("show");
 $("mClose").onclick = closeModal;
 $("modalBg").onclick = e => { if(e.target === $("modalBg")) closeModal(); };
+document.addEventListener("keydown", e => { if(e.key === "Escape" && $("modalBg").classList.contains("show")) closeModal(); });
 $("mShare").onclick = () => modalShareFn && modalShareFn();
 $("mNext").onclick = () => { closeModal(); modalNextFn && modalNextFn(); };
 
@@ -1470,7 +1490,7 @@ $("resetConfirm").onclick=()=>{
             keys.add(k); found.push({cards:[board[a],board[b],board[c]].sort((x,y)=>x.number-y.number),ord:ord++});
             found.sort((x,y)=>(Math.min(...x.cards.map(z=>z.number))*10+x.cards.reduce((s,z)=>s+z.number,0))-(Math.min(...y.cards.map(z=>z.number))*10+y.cards.reduce((s,z)=>s+z.number,0))||x.ord-y.ord);
             $("setMsg").textContent=`Set ${found.length} de ${sets.length} trobat!`;
-            if(found.length>=sets.length){ over=true; clearInterval(iv); $("setMsg").textContent=`Completat en ${String(sec/60|0).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}!`; if(boardDay) markDailySolved("set",boardDay); }
+            if(found.length>=sets.length){ over=true; clearInterval(iv); $("setMsg").textContent=`Completat en ${formatTime(sec)}!`; if(boardDay) markDailySolved("set",boardDay); }
           } else $("setMsg").textContent=keys.has(k)?"Ja trobat":"No és un SET";
           sel=[]; setTimeout(render,250);
         }
@@ -1498,7 +1518,7 @@ $("resetConfirm").onclick=()=>{
     showGameMode("setMode",daily?"repte diari":"aleatòria",daily?date:"");
     refreshDailyStatus("set");
     found=[]; keys.clear(); sel=[]; over=false; ord=0; sec=0; $("setTime").textContent="00:00"; $("setMsg").textContent="Tria 3 cartes.";
-    clearInterval(iv); iv=setInterval(()=>{ sec++; $("setTime").textContent=`${String(sec/60|0).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`; },1000);
+    clearInterval(iv); iv=setInterval(()=>{ sec++; $("setTime").textContent=formatTime(sec); },1000);
     render();
   };
   $("setClr").onclick=()=>{ sel=[]; render(); };
@@ -1709,6 +1729,8 @@ $("resetConfirm").onclick=()=>{
   const refreshBadge=()=>{ const b=$("wdBadge"), failed=roundMode==="daily"&&over&&!won; b.className="badge"+(failed?" err":""); b.textContent=failed?"NO ENCERTAT":""; };
   $("wdKb").innerHTML=ROWS.map(r=>`<div class="kb-r">${r.map(k=>`<button class="key${k.length>1?" wide":""}" data-k="${k}">${k==="ESBORRA"?"⌫":k}</button>`).join("")}</div>`).join("");
   $("wdKb").querySelectorAll(".key").forEach(b=>b.onclick=()=>onKey(b.dataset.k));
+  const emoji=ev=>ev.map(s=>s==="correct"?"🟩":s==="present"?"🟨":"⬜").join("");
+  const shakeBoard=()=>{ $("wdBoard").classList.add("shake"); setTimeout(()=>$("wdBoard").classList.remove("shake"),350); };
   const evalG=(g,t)=>{ const res=Array(5).fill("absent"), tc=t.split(""), gc=g.split("");
     for(let i=0;i<5;i++)if(gc[i]===tc[i]){res[i]="correct";tc[i]=gc[i]=null;}
     for(let i=0;i<5;i++)if(gc[i]){const p=tc.indexOf(gc[i]);if(p>-1){res[i]="present";tc[p]=null;}} return res; };
@@ -1741,16 +1763,14 @@ $("resetConfirm").onclick=()=>{
   const startDaily=()=>{
     const date=localDay();
     if(!Object.hasOwn(dailyGames,date)){
-      const [year,month,dateNumber]=date.split("-").map(Number);
-      const days=Math.floor(Date.UTC(year,month-1,dateNumber)/86400000);
-      const index=(days%WORDS.length+WORDS.length)%WORDS.length;
+      const index=dailyIndex(date,WORDS.length);
       dailyGames[date]={word:displayWords.get(WORDS[index])||WORDS[index],guesses:[]};
       saveDaily(date);
     }
     const game=dailyGames[date];
     start(game.word,"daily",date);
     guesses=game.guesses.map(w=>({w,ev:evalG(wordleNorm(w),secret)}));
-    emos=guesses.map(g=>g.ev.map(s=>s==="correct"?"🟩":s==="present"?"🟨":"⬜").join(""));
+    emos=guesses.map(g=>emoji(g.ev));
     won=guesses.some(g=>wordleNorm(g.w)===secret); over=won||guesses.length===6;
     if(over) $("wdEnd").style.display="flex";
     refreshBadge(); render(); refreshDailyStatus("wordle");
@@ -1769,13 +1789,9 @@ $("resetConfirm").onclick=()=>{
       const candidates=shuf(getSemanticModel().words.filter(word=>/^\p{L}{5}$/u.test(word)&&/^[A-Z]{5}$/.test(norm(word).toUpperCase())&&!invalidWords.has(norm(word).toUpperCase())));
       if(!candidates.length) throw new Error("No hi ha candidats al vocabulari semàntic.");
       for(const word of candidates.slice(0,8)){
-        const params=new URLSearchParams({action:"query",prop:"extracts",explaintext:"1",titles:word,format:"json",origin:"*"});
-        const data=await fetchJson(`https://ca.wiktionary.org/w/api.php?${params}`,"Viccionari");
+        const extract=await wiktionaryExtract(word);
         if(current!==round) return;
-        if(data.error||!data.query?.pages||typeof data.query.pages!=="object") throw new Error(data.error?.info||"Resposta incompleta del Viccionari.");
-        const pages=Object.values(data.query.pages);
-        if(pages.length!==1||!pages[0]||(!Object.hasOwn(pages[0],"missing")&&typeof pages[0].extract!=="string")) throw new Error("Resposta incompleta del Viccionari.");
-        if(typeof pages[0].extract==="string"&&hasCatalanSection(pages[0].extract)){
+        if(hasCatalanSection(extract)){
           dict.add(wordleNorm(word)); start(word,"wiki"); return;
         }
       }
@@ -1784,7 +1800,7 @@ $("resetConfirm").onclick=()=>{
       if(current!==round) return;
       console.error("No s'ha pogut preparar un mot del Viccionari.",error);
       if(error instanceof NetworkError){ startLocal(); return; }
-      $("wdNotice").textContent=error.message==="Viccionari: HTTP 429"?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut obtenir un mot del Viccionari. Comprova la connexió i torna-ho a provar.";
+      $("wdNotice").textContent=isRateLimited(error)?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut obtenir un mot del Viccionari. Comprova la connexió i torna-ho a provar.";
     }finally{
       if(current===round){ busy=false; $("wdWiki").disabled=false; }
     }
@@ -1798,7 +1814,7 @@ $("resetConfirm").onclick=()=>{
     if(over||busy) return;
     if(k==="ESBORRA"||k==="BACKSPACE"){ cur=cur.slice(0,-1); return render(); }
     if(k==="ENVIAR"||k==="ENTER"){
-      if(cur.length<5){ $("wdBoard").classList.add("shake"); setTimeout(()=>$("wdBoard").classList.remove("shake"),350); return toast("Calen 5 lletres"); }
+      if(cur.length<5){ shakeBoard(); return toast("Calen 5 lletres"); }
       const cand=wordleNorm(cur);
       if(invalidWords.has(norm(cand).toUpperCase())) return toast("Aquest mot no és vàlid");
       if(!dict.has(cand)){
@@ -1813,29 +1829,25 @@ $("resetConfirm").onclick=()=>{
             if(search.error||!Array.isArray(search.query?.search)) throw new Error(search.error?.info||"Resposta incompleta del Viccionari.");
             const titles=search.query.search.filter(x=>typeof x.title==="string"&&/^\p{L}{5}$/u.test(x.title)&&wordleNorm(x.title)===cand).map(x=>x.title);
             for(const title of titles){
-              const query=new URLSearchParams({action:"query",prop:"extracts",explaintext:"1",redirects:"1",titles:title,format:"json",origin:"*"});
-              const data=await fetchJson(`https://ca.wiktionary.org/w/api.php?${query}`,"Viccionari");
+              const extract=await wiktionaryExtract(title,true);
               if(current!==round) return;
-              if(data.error||!data.query?.pages||typeof data.query.pages!=="object") throw new Error(data.error?.info||"Resposta incompleta del Viccionari.");
-              const pages=Object.values(data.query.pages);
-              if(pages.length!==1||!pages[0]||(!Object.hasOwn(pages[0],"missing")&&typeof pages[0].extract!=="string")) throw new Error("Resposta incompleta del Viccionari.");
-              if(typeof pages[0].extract==="string"&&hasCatalanSection(pages[0].extract)){valid=true;break;}
+              if(hasCatalanSection(extract)){valid=true;break;}
             }
             if(valid||!search.continue) break;
             if(!Number.isInteger(search.continue.sroffset)||batch===2) throw new Error("La cerca al Viccionari és incompleta.");
             params.set("sroffset",search.continue.sroffset);
           }
           if(valid) dict.add(cand);
-          else { busy=false; $("wdBoard").classList.add("shake"); setTimeout(()=>$("wdBoard").classList.remove("shake"),350); return toast("No s'ha trobat en català al Viccionari"); }
+          else { busy=false; shakeBoard(); return toast("No s'ha trobat en català al Viccionari"); }
         }catch(error){
           if(current!==round) return;
           console.error("No s'ha pogut consultar el Viccionari.",error); busy=false;
-          return toast(error.message==="Viccionari: HTTP 429"?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut consultar el diccionari",3500);
+          return toast(isRateLimited(error)?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut consultar el diccionari",3500);
         }
         busy=false;
       }
       const ev=evalG(cand,secret); guesses.push({w:cur,ev});
-      emos.push(ev.map(s=>s==="correct"?"🟩":s==="present"?"🟨":"⬜").join(""));
+      emos.push(emoji(ev));
       cur=""; render();
       if(roundMode==="daily"){ dailyGames[day].guesses=guesses.map(g=>g.w); saveDaily(); }
       if(cand===secret){ over=won=true; refreshBadge(); $("wdEnd").style.display="flex"; toast("Genial!"); const current=round; setTimeout(()=>{if(current===round)showEnd();},400); }
@@ -1845,7 +1857,7 @@ $("resetConfirm").onclick=()=>{
     const ch=k==="Ç"?"Ç":norm(k).toUpperCase();
     if(/^[A-ZÇ]$/.test(ch)&&cur.length<5){ cur+=ch; render(); }
   }
-  document.addEventListener("keydown",e=>{ if(activeGame!=="wordle"||e.ctrlKey||e.metaKey||e.altKey)return; if(e.key==="Enter"||e.key==="Backspace"||/^[a-zA-ZçÇàèéíòóúüÀÈÉÍÓÚÜ]$/.test(e.key)){ e.preventDefault(); onKey(e.key.toUpperCase()); } });
+  document.addEventListener("keydown",e=>{ if(activeGame!=="wordle"||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]")||$("modalBg").classList.contains("show"))return; if(e.key==="Enter"||e.key==="Backspace"||/^[a-zA-ZçÇàèéíòóúüÀÈÉÍÓÚÜ]$/.test(e.key)){ e.preventDefault(); onKey(e.key.toUpperCase()); } });
   $("wdToday").onclick=startDaily;
   $("wdWiki").onclick=startWiki;
   $("wdReset").onclick=()=>confirmProgressReset("Parauleta",()=>{
@@ -1894,7 +1906,6 @@ $("resetConfirm").onclick=()=>{
   }
 
   let secret="", secretNorm="", secretIndex=-1, guesses=[], solved=false, ranks=null, round=0, dailyDay=null;
-  const escapeHtml=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
   const render=()=>{
     const s=[...guesses].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
@@ -1948,14 +1959,9 @@ $("resetConfirm").onclick=()=>{
       $("cxoSend").disabled=true;
       $("cxoHint").textContent="Aquest mot no és al model. Consultant el Viccionari…";
       try{
-        const params=new URLSearchParams({action:"query",prop:"extracts",explaintext:"1",redirects:"1",titles:raw.toLowerCase(),format:"json",origin:"*"});
-        const data=await fetchJson(`https://ca.wiktionary.org/w/api.php?${params}`,"Viccionari");
-        if(data.error) throw new Error(data.error.info||"Error del Viccionari.");
-        if(!data.query?.pages||typeof data.query.pages!=="object"||Object.keys(data.query.pages).length!==1) throw new Error("Resposta incompleta del Viccionari.");
-        const page=Object.values(data.query.pages)[0];
-        if(!page||(!Object.hasOwn(page,"missing")&&typeof page.extract!=="string")) throw new Error("Resposta incompleta del Viccionari.");
+        const extract=await wiktionaryExtract(raw.toLowerCase(),true);
         if(current!==round||solved) return;
-        if(!page.extract||!hasCatalanSection(page.extract)){
+        if(!hasCatalanSection(extract)){
           $("cxoHint").textContent="No s'ha trobat aquest mot en català al Viccionari. Comprova'n la grafia.";
           return;
         }
@@ -1966,7 +1972,7 @@ $("resetConfirm").onclick=()=>{
       }catch(error){
         if(current!==round||solved) return;
         console.error("No s'ha pogut consultar el Viccionari.",error);
-        $("cxoHint").textContent=error.message==="Viccionari: HTTP 429"?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut consultar el Viccionari. Comprova la connexió i torna-ho a provar.";
+        $("cxoHint").textContent=isRateLimited(error)?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut consultar el Viccionari. Comprova la connexió i torna-ho a provar.";
       }finally{
         if(current===round&&!solved) $("cxoSend").disabled=false;
       }
@@ -1983,7 +1989,7 @@ $("resetConfirm").onclick=()=>{
   $("cxoReveal").onclick=()=>{
     if(!secret) return;
     solved=true; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoForms").innerHTML="";
-    $("cxoHint").innerHTML=`El mot secret era <b style="color:var(--err)">${secret}</b>.`;
+    $("cxoHint").innerHTML=`El mot secret era <b style="color:var(--err)">${escapeHtml(secret)}</b>.`;
   };
   $("cxoClueBtn").onclick=async()=>{
     const current=round, word=secret, target=secretNorm;
@@ -2060,7 +2066,6 @@ $("resetConfirm").onclick=()=>{
     feedbackEl.textContent=message; feedbackEl.className="ped-feedback"+(kind?" "+kind:"")+(message?" follow":"");
     if(message) feedbackTimer=setTimeout(()=>feedbackEl.classList.remove("follow"),3000);
   };
-  const escapeHtml=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const validPageId=id=>Number.isSafeInteger(id)&&id>0&&id<=0xffffffff;
   const encodeArticleCode=id=>String(id);
   const decodeArticleCode=code=>{
@@ -2397,15 +2402,15 @@ $("resetConfirm").onclick=()=>{
       if(!hiddenForms.has(t.n)) hiddenForms.set(t.n,new Set());
       hiddenForms.get(t.n).add(t.raw.toLowerCase().normalize("NFC"));
     });
-    const missing=[];
+    const missing=[], titleTokens=tokenize(title).filter(t=>t.word);
     for(const [w,original] of words){
-      const cnt=tokens.filter(t=>t.word&&t.n===w).length+tokenize(title).filter(t=>t.word&&t.n===w).length;
+      const cnt=tokens.filter(t=>t.word&&t.n===w).length+titleTokens.filter(t=>t.n===w).length;
       totalCount+=cnt;
       if(cnt>0){ revealed.add(w); hints.delete(w); selectedHints.delete(w); }
       else missing.push([w,original]);
     }
     if(totalCount>0) hits++;
-    const tWords=tokenize(title).filter(t=>t.word&&t.n.length>1).map(t=>t.n);
+    const tWords=titleTokens.filter(t=>t.n.length>1).map(t=>t.n);
     if(k===semanticNorm(title)||(tWords.length>0&&tWords.every(w=>revealed.has(w)))){ solved=true; solution="won"; revealed.add(semanticNorm(title)); }
     const entry={w:raw,c:totalCount,s:0,syn:0,sem:0}; hist.unshift(entry);
     $("pedInput").value="";
@@ -2417,10 +2422,8 @@ $("resetConfirm").onclick=()=>{
       showArticleImage(current,title);
     } else {
       let model=null;
-      if(words.size){
-        try{ model=getSemanticModel(); }
-        catch(error){ console.error("No s'ha pogut carregar el model semàntic.",error); semanticError=true; }
-      }
+      try{ model=getSemanticModel(); }
+      catch(error){ console.error("No s'ha pogut carregar el model semàntic.",error); semanticError=true; }
       const missingWords=new Set(missing.map(([w])=>w));
       const matchedKinds=new Map(), priority={sem:1,sim:2,syn:3};
       const recordMatch=(hn,kind)=>{
@@ -2497,7 +2500,7 @@ $("resetConfirm").onclick=()=>{
           console.error("No s'han pogut consultar els sinònims.",error);
           if(current!==round||solved) return;
           synonymError=true;
-          if(error.message==="Viccionari: HTTP 429") synonymLimited=true;
+          if(isRateLimited(error)) synonymLimited=true;
           updateFeedback();
         });
       });
@@ -2577,10 +2580,7 @@ $("resetConfirm").onclick=()=>{
       setMode(key);
       if(saved!==null){ resetRound(); restore(JSON.parse(saved)); }
       else {
-        const [year,month,date]=day.split("-").map(Number);
-        const days=Math.floor(Date.UTC(year,month-1,date)/86400000);
-        const index=(days%dailyArticles.length+dailyArticles.length)%dailyArticles.length;
-        loadArticle(null,dailyArticles[index]);
+        loadArticle(null,dailyArticles[dailyIndex(day,dailyArticles.length)]);
       }
     }catch(error){
       console.error("No s'ha pogut recuperar el repte diari de Viquipèdia.",error);

@@ -35,31 +35,31 @@
       "name": "Viquipèdia",
       "short_name": "Viquipèdia",
       "description": "Descobreix l'article paraula a paraula",
-      "url": "./#panel-pedantle"
+      "url": "./#viquipedia"
     },
     {
       "name": "Connexions",
       "short_name": "Connexions",
       "description": "Agrupa 4 mots per categoria",
-      "url": "./#panel-connexions"
+      "url": "./#connexions"
     },
     {
       "name": "SET",
       "short_name": "SET",
       "description": "Troba tots els sets del tauler",
-      "url": "./#panel-set"
+      "url": "./#set"
     },
     {
       "name": "Parauleta",
       "short_name": "Parauleta",
       "description": "Endevina el mot de 5 lletres",
-      "url": "./#panel-wordle"
+      "url": "./#parauleta"
     },
     {
       "name": "Mot a mot",
       "short_name": "Mot a mot",
       "description": "Troba el mot secret per semblança semàntica",
-      "url": "./#panel-contexto"
+      "url": "./#mot-a-mot"
     }
   ]
 }
