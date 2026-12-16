@@ -135,7 +135,9 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .ped-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-size:.82rem;color:var(--muted)}
 #panel-pedantle .in-row input{min-width:0}
 #pedEntry{position:sticky;top:0;z-index:100;width:100%;background:var(--bg);padding:8px 0;margin:-8px 0}
-@media(max-width:460px){.ped-actions{width:100%;margin-left:0}.ped-actions .btn{flex:1}.ped-meta{flex-wrap:wrap}}
+@media(max-width:460px){.ped-actions{width:100%;margin-left:0}.hdr>.row-act{flex-wrap:nowrap;align-items:stretch}.hdr>.row-act .btn{display:flex;flex:1;min-width:0;align-items:center;justify-content:center}.ped-meta{flex-wrap:wrap}}
+@media(min-width:461px) and (max-width:550px){.ped-actions{width:100%;margin-left:0;flex-wrap:nowrap;align-items:stretch}.ped-actions .btn{display:flex;flex:1;min-width:0;align-items:center;justify-content:center}}
+@media(min-width:550px){.ped-actions{width:100%;margin-left:0}.ped-actions .btn{display:inline-block;flex:0 1 auto;min-width:auto}.ped-actions #pedShareOpen{margin-left:auto}}
 .ped-title{font-size:1.15rem;font-weight:800;margin:0 0 10px;line-height:1.6}
 .ped-body{font-size:.9rem;line-height:1.9}
 .blk{background:#e3e6e0;color:transparent;border-radius:4px;padding:1px 0;user-select:none;border-bottom:1px solid #c9cec4}
@@ -259,7 +261,6 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
     <div class="row-act">
       <button class="btn pri" id="wdWiki">Mot del Viccionari</button>
       <button class="btn" id="wdToday">Repte diari</button>
-      <button class="btn" id="wdReset">Esborra el progrés</button>
     </div>
     <div id="wdMode" class="game-mode" role="status"></div>
     <div id="wdNotice" class="game-notice" role="status"></div>
@@ -1703,7 +1704,7 @@ $("resetConfirm").onclick=()=>{
     const j=Math.floor(shuffleSeed/0x100000000*(i+1));
     [WORDS[i],WORDS[j]]=[WORDS[j],WORDS[i]];
   }
-  const dict=new Set([...WORDS,...cedillaWords,...EXTRA_DICTIONARY].map(wordleNorm).filter(w=>w.length===5&&!invalidWords.has(norm(w).toUpperCase()))), KEY="wd_ca_v6", DAILY_KEY="wd_ca_daily_v1", ROWS=[["Q","W","E","R","T","Y","U","I","O","P"],["A","S","D","F","G","H","J","K","L","Ç"],["ENVIAR","Z","X","C","V","B","N","M","ESBORRA"]];
+  const dict=new Set([...WORDS,...cedillaWords,...EXTRA_DICTIONARY].map(wordleNorm).filter(w=>w.length===5&&!invalidWords.has(norm(w).toUpperCase()))), DAILY_KEY="wd_ca_daily_v1", ROWS=[["Q","W","E","R","T","Y","U","I","O","P"],["A","S","D","F","G","H","J","K","L","Ç"],["ENVIAR","Z","X","C","V","B","N","M","ESBORRA"]];
   let dailyGames={}, storageReady=true, day="", secret="", secretDisplay="", roundMode="daily", guesses=[], cur="", over=false, won=false, busy=false, emos=[], round=0;
   const toast=makeToast($("wdToast"));
   try{
@@ -1718,7 +1719,7 @@ $("resetConfirm").onclick=()=>{
       }
       dailyGames=data;
     }
-  }catch(error){ storageReady=false; console.error("No s'ha pogut recuperar el progrés de Parauleta.",error); $("wdStorageStatus").textContent="No s'ha pogut recuperar el progrés diari; els canvis no es desaran. Pots esborrar-lo i tornar a començar."; }
+  }catch(error){ storageReady=false; console.error("No s'ha pogut recuperar el progrés de Parauleta.",error); $("wdStorageStatus").textContent="No s'ha pogut recuperar el progrés diari; els canvis no es desaran."; }
   const saveDaily=(date=day)=>{
     const saved=storageReady&&saveProgress(DAILY_KEY,dailyGames,"wdStorageStatus");
     const game=dailyGames[date];
@@ -1818,33 +1819,39 @@ $("resetConfirm").onclick=()=>{
       const cand=wordleNorm(cur);
       if(invalidWords.has(norm(cand).toUpperCase())) return toast("Aquest mot no és vàlid");
       if(!dict.has(cand)){
-        const current=round;
-        busy=true; toast("Consultant el Viccionari…",1100);
-        try{
-          const params=new URLSearchParams({action:"query",list:"search",srsearch:`intitle:${cand.toLowerCase()}`,srnamespace:"0",srlimit:"50",srprop:"",format:"json",origin:"*"});
-          let valid=false;
-          for(let batch=0;batch<3&&!valid;batch++){
-            const search=await fetchJson(`https://ca.wiktionary.org/w/api.php?${params}`,"Viccionari");
-            if(current!==round) return;
-            if(search.error||!Array.isArray(search.query?.search)) throw new Error(search.error?.info||"Resposta incompleta del Viccionari.");
-            const titles=search.query.search.filter(x=>typeof x.title==="string"&&/^\p{L}{5}$/u.test(x.title)&&wordleNorm(x.title)===cand).map(x=>x.title);
-            for(const title of titles){
-              const extract=await wiktionaryExtract(title,true);
+        let validInModel=false;
+        try{ validInModel=getSemanticModel().pick(cand)!==undefined; }
+        catch(error){ console.error("No s'ha pogut consultar el model semàntic de Parauleta.",error); }
+        if(validInModel) dict.add(cand);
+        else{
+          const current=round;
+          busy=true; toast("Consultant el Viccionari…",1100);
+          try{
+            const params=new URLSearchParams({action:"query",list:"search",srsearch:`intitle:${cand.toLowerCase()}`,srnamespace:"0",srlimit:"50",srprop:"",format:"json",origin:"*"});
+            let valid=false;
+            for(let batch=0;batch<3&&!valid;batch++){
+              const search=await fetchJson(`https://ca.wiktionary.org/w/api.php?${params}`,"Viccionari");
               if(current!==round) return;
-              if(hasCatalanSection(extract)){valid=true;break;}
+              if(search.error||!Array.isArray(search.query?.search)) throw new Error(search.error?.info||"Resposta incompleta del Viccionari.");
+              const titles=search.query.search.filter(x=>typeof x.title==="string"&&/^\p{L}{5}$/u.test(x.title)&&wordleNorm(x.title)===cand).map(x=>x.title);
+              for(const title of titles){
+                const extract=await wiktionaryExtract(title,true);
+                if(current!==round) return;
+                if(hasCatalanSection(extract)){valid=true;break;}
+              }
+              if(valid||!search.continue) break;
+              if(!Number.isInteger(search.continue.sroffset)||batch===2) throw new Error("La cerca al Viccionari és incompleta.");
+              params.set("sroffset",search.continue.sroffset);
             }
-            if(valid||!search.continue) break;
-            if(!Number.isInteger(search.continue.sroffset)||batch===2) throw new Error("La cerca al Viccionari és incompleta.");
-            params.set("sroffset",search.continue.sroffset);
+            if(valid) dict.add(cand);
+            else { busy=false; shakeBoard(); return toast("No s'ha trobat en català al Viccionari"); }
+          }catch(error){
+            if(current!==round) return;
+            console.error("No s'ha pogut consultar el Viccionari.",error); busy=false;
+            return toast(isRateLimited(error)?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut consultar el diccionari",3500);
           }
-          if(valid) dict.add(cand);
-          else { busy=false; shakeBoard(); return toast("No s'ha trobat en català al Viccionari"); }
-        }catch(error){
-          if(current!==round) return;
-          console.error("No s'ha pogut consultar el Viccionari.",error); busy=false;
-          return toast(isRateLimited(error)?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut consultar el diccionari",3500);
+          busy=false;
         }
-        busy=false;
       }
       const ev=evalG(cand,secret); guesses.push({w:cur,ev});
       emos.push(emoji(ev));
@@ -1860,15 +1867,6 @@ $("resetConfirm").onclick=()=>{
   document.addEventListener("keydown",e=>{ if(activeGame!=="wordle"||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]")||$("modalBg").classList.contains("show"))return; if(e.key==="Enter"||e.key==="Backspace"||/^[a-zA-ZçÇàèéíòóúüÀÈÉÍÓÚÜ]$/.test(e.key)){ e.preventDefault(); onKey(e.key.toUpperCase()); } });
   $("wdToday").onclick=startDaily;
   $("wdWiki").onclick=startWiki;
-  $("wdReset").onclick=()=>confirmProgressReset("Parauleta",()=>{
-    if(!saveProgress(DAILY_KEY,{},"wdStorageStatus")){ toast("No s'ha pogut desar"); return; }
-    for(const key of unsavedDailyWins) if(key.startsWith("wordle:")) unsavedDailyWins.delete(key);
-    dailyGames={}; storageReady=true;
-    const legacySaved=saveProgress(KEY,{},"wdStorageStatus");
-    startDaily();
-    if(!legacySaved) $("wdStorageStatus").textContent="No s'ha pogut esborrar el progrés antic de Parauleta.";
-    toast(legacySaved?"Progrés esborrat":"No s'ha pogut esborrar tot el progrés");
-  });
   $("wdNextBtn").onclick=startWiki; $("wdResBtn").onclick=showEnd;
   startDaily();
 })();
