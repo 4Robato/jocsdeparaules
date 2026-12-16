@@ -91,6 +91,8 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 #panel-connexions .cx-tile.sel{background:#5a594e;color:#fff;transform:scale(.98)}
 #panel-connexions .cx-grp{padding:13px 16px}
 #panel-connexions .row-act .btn:not(#cxClear){padding:10px 18px;font-size:.9rem}
+#panel-connexions #cxSel{min-width:0}
+#panel-connexions #cxClear{flex:0 1 auto;min-width:min-content;max-width:30%}
 #panel-wordle .wd-board{width:min(330px,84vw);height:min(396px,50dvh);max-height:410px;gap:6px}
 #panel-wordle .wd-row{gap:6px}
 #panel-wordle .wd-tile{font-family:inherit;font-size:clamp(1.35rem,4.5vw,1.9rem);font-weight:800}
@@ -459,7 +461,8 @@ function getSemanticModel(){
 }
 const shuf = a => { const c=[...a]; for(let i=c.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[c[i],c[j]]=[c[j],c[i]];} return c; };
 const localDay=()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const showGameMode=(id,mode,date="")=>{ $(id).textContent=`Partida actual: ${mode}${date?` · ${date}`:""}`; };
+const formatDay=date=>{ const [year,month,day]=date.split("-"); return `${day}/${month}/${year}`; };
+const showGameMode=(id,mode,date="")=>{ $(id).textContent=`Partida actual: ${mode}${date?` · ${formatDay(date)}`:""}`; };
 const daySeed=(day,salt)=>{ let h=salt>>>0; for(const c of day) h=Math.imul(h^c.charCodeAt(0),16777619)>>>0; return h; };
 const dailyStatusIds={set:"setDailyStatus",contexto:"cxoDailyStatus",wordle:"wdDailyStatus",pedantle:"pedDailyStatus"};
 const unsavedDailyWins=new Set();
