@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff">
 <title>Jocs en català — Viquipèdia, Connexions, SET, Parauleta i Mot a mot</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -355,6 +356,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
   <div class="ped-meta">
     <div id="pedMeta">Intents: <b id="pedTries">0</b> · Encerts: <b id="pedHits">0</b></div>
   </div>
+  <div id="pedStorageStatus" role="status"></div>
   <div class="box">
     <div id="pedTitle" class="ped-title">Carregant article…</div>
     <div id="pedImage"></div>
@@ -474,12 +476,23 @@ function levenshtein(a,b){
 
 let activeGame = "pedantle";
 const hub=document.querySelector(".hub");
-document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
+const tabs=[...document.querySelectorAll(".tab")];
+function selectGame(btn){
   activeGame = btn.dataset.g;
   hub.classList.toggle("ped-active",activeGame==="pedantle");
-  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b === btn));
+  tabs.forEach(b => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + activeGame));
+}
+function selectGameFromHash(){
+  const btn=tabs.find(tab => location.hash==="#panel-"+tab.dataset.g);
+  if(btn) selectGame(btn);
+}
+tabs.forEach(btn => btn.addEventListener("click", () => {
+  selectGame(btn);
+  history.replaceState(history.state,"","#panel-"+activeGame);
 }));
+window.addEventListener("hashchange",selectGameFromHash);
+selectGameFromHash();
 
 let modalShareFn = null, modalNextFn = null;
 const openModal = (title, desc, emojis, onShare, onNext) => {
@@ -1838,6 +1851,8 @@ $("resetConfirm").onclick=()=>{
 /* ==================== 5. VIQUIPÈDIA ==================== */
 (() => {
   let title="", tokens=[], revealed=new Set(), hints=new Map(), tries=0, hits=0, solved=false, hist=[], topPool=[], busy=false, round=0;
+  let pageId=null, solution="";
+  const KEY="viquipedia_ca_round_v1";
   const selectedHints=new Map();
   let feedbackSequence=0;
   const topicTypes={
@@ -1886,6 +1901,40 @@ $("resetConfirm").onclick=()=>{
     const n=semanticNorm(p);
     return /^[a-zç0-9]+$/.test(n)?{raw:p,n,word:true}:{raw:p,n:"",word:false};
   });
+  const save=()=>saveProgress(KEY,{
+    version:1,title,body:tokens.map(token=>token.raw).join(""),pageId,
+    revealed:[...revealed],hints:[...hints],selectedHints:[...selectedHints],
+    tries,hits,solution,hist
+  },"pedStorageStatus");
+  function restore(saved){
+    const count=value=>Number.isSafeInteger(value)&&value>=0;
+    const pairs=value=>Array.isArray(value)&&value.every(pair=>Array.isArray(pair)&&pair.length===2&&typeof pair[0]==="string");
+    const validHints=pairs(saved.hints)&&saved.hints.every(([,options])=>
+      options&&typeof options==="object"&&!Array.isArray(options)&&Object.keys(options).length>0&&
+      Object.entries(options).every(([kind,hint])=>["syn","sim","sem"].includes(kind)&&hint&&
+        typeof hint.label==="string"&&typeof hint.score==="number"&&Number.isFinite(hint.score)));
+    if(saved.version!==1||typeof saved.title!=="string"||!saved.title||typeof saved.body!=="string"||
+       !(saved.pageId===null||validPageId(saved.pageId))||!Array.isArray(saved.revealed)||
+       !saved.revealed.every(word=>typeof word==="string")||!validHints||!pairs(saved.selectedHints)||
+       !saved.selectedHints.every(([,kind])=>["syn","sim","sem"].includes(kind))||
+       !count(saved.tries)||!count(saved.hits)||saved.hits>saved.tries||
+       !["","won","revealed"].includes(saved.solution)||!Array.isArray(saved.hist)||
+       !saved.hist.every(item=>item&&typeof item.w==="string"&&["c","s","syn","sem"].every(key=>count(item[key])))){
+      throw new Error("Les dades de la partida de Viquipèdia no són vàlides.");
+    }
+    title=saved.title; tokens=tokenize(saved.body); pageId=saved.pageId;
+    revealed=new Set(saved.revealed); hints=new Map(saved.hints);
+    selectedHints.clear(); saved.selectedHints.forEach(([word,kind])=>selectedHints.set(word,kind));
+    tries=saved.tries; hits=saved.hits; hist=saved.hist; solution=saved.solution; solved=!!solution;
+    render(); $("pedSend").disabled=solved; $("pedReveal").disabled=false;
+    if(pageId!==null){ $("pedShareCode").value=encodeArticleCode(pageId); $("pedCopyCode").disabled=false; }
+    else $("pedShareStatus").textContent="No s'ha pogut generar el codi d'aquest article.";
+    if(solved){
+      renderSolution();
+      showArticleSource(title);
+      showArticleImage(round,title);
+    }
+  }
 
   async function getTopicTitle(topics,excluded,current){
     const key=topics.slice().sort().join(",")+"|"+excluded.slice().sort().join(",");
@@ -2043,6 +2092,12 @@ $("resetConfirm").onclick=()=>{
     $("pedBody").innerHTML=renderToks(tokens,false);
     $("pedHist").innerHTML=hist.map((h,i)=>`<tr><td>${hist.length-i}</td><td>${escapeHtml(h.w)}</td><td><b>${[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0"}</b></td></tr>`).join("");
   };
+  const renderSolution=()=>{
+    const result=solution==="won"
+      ?`<small style="color:var(--ok)">— Trobat en ${tries} ${tries===1?"intent":"intents"}!</small>`
+      :'<small style="color:var(--err)">— Descobert</small>';
+    $("pedTitle").innerHTML=`<span class="rev">${escapeHtml(title)}</span> ${result}`;
+  };
 
   function showArticleSource(article){
     const target=$("pedSource"), link=document.createElement("a"), license=document.createElement("a");
@@ -2087,7 +2142,7 @@ $("resetConfirm").onclick=()=>{
     const current=++round;
     const topics=Array.from(document.querySelectorAll('input[name="pedTopic"]:checked'),input=>input.value);
     const excluded=Array.from(document.querySelectorAll('input[name="pedExclude"]:checked'),input=>input.value);
-    title=""; tokens=[]; busy=false; solved=false; tries=0; hits=0; hist=[]; revealed=new Set(); hints.clear(); selectedHints.clear();
+    title=""; tokens=[]; pageId=null; solution=""; busy=false; solved=false; tries=0; hits=0; hist=[]; revealed=new Set(); hints.clear(); selectedHints.clear();
     $("pedSend").disabled=true; $("pedReveal").disabled=true; $("pedInput").value=""; feedback("");
     $("pedShareCode").value=""; $("pedCopyCode").disabled=true; $("pedShareStatus").textContent="";
     $("pedTries").textContent="0"; $("pedHits").textContent="0";
@@ -2113,8 +2168,9 @@ $("resetConfirm").onclick=()=>{
       tmp.querySelectorAll('style,script,table,sup.reference,.mw-ref,.mw-references-wrap,.reflist,ol.references,[typeof~="mw:Extension/ref"],[typeof~="mw:Extension/references"]').forEach(el=>el.remove());
       tokens=tokenize((tmp.textContent||"").replace(/\s+/g," ").trim().slice(0,2200));
       render(); $("pedSend").disabled=false; $("pedReveal").disabled=false;
-      if(validPageId(d.parse.pageid)){ $("pedShareCode").value=encodeArticleCode(d.parse.pageid); $("pedCopyCode").disabled=false; }
+      if(validPageId(d.parse.pageid)){ pageId=d.parse.pageid; $("pedShareCode").value=encodeArticleCode(pageId); $("pedCopyCode").disabled=false; }
       else $("pedShareStatus").textContent="No s'ha pogut generar el codi d'aquest article.";
+      save();
     }catch(error){
       if(current!==round) return;
       console.error("No s'ha pogut carregar l'article.",error);
@@ -2153,13 +2209,13 @@ $("resetConfirm").onclick=()=>{
     }
     if(totalCount>0) hits++;
     const tWords=tokenize(title).filter(t=>t.word&&t.n.length>1).map(t=>t.n);
-    if(k===semanticNorm(title)||(tWords.length>0&&tWords.every(w=>revealed.has(w)))){ solved=true; revealed.add(semanticNorm(title)); }
+    if(k===semanticNorm(title)||(tWords.length>0&&tWords.every(w=>revealed.has(w)))){ solved=true; solution="won"; revealed.add(semanticNorm(title)); }
     const entry={w:raw,c:totalCount,s:0,syn:0,sem:0}; hist.unshift(entry);
     $("pedInput").value="";
     feedback([repeatMessage,totalCount?`Encert! ${totalCount} ${totalCount===1?"aparició":"aparicions"} al títol o a l'article.`:"Buscant paraules semblants…"].filter(Boolean).join(" · "),totalCount?"hit":"");
-    render();
+    render(); save();
     if(solved) {
-      $("pedTitle").innerHTML=`<span class="rev">${escapeHtml(title)}</span> <small style="color:var(--ok)">— Trobat en ${tries} ${tries===1?"intent":"intents"}!</small>`;
+      renderSolution();
       showArticleSource(title);
       showArticleImage(current,title);
     } else {
@@ -2227,7 +2283,7 @@ $("resetConfirm").onclick=()=>{
           semanticError?"No s'ha pogut carregar el model semàntic.":"",
           !totalCount&&!synHits&&!simHits&&!semHits&&!synonymError&&!semanticError?"Cap coincidència. Prova un altre mot.":""].filter(Boolean);
         if(hist[0]===entry&&currentFeedback===feedbackSequence) feedback(details.join(" · "),totalCount?"hit":synHits||simHits||semHits?"similar":"");
-        render();
+        render(); save();
       };
       updateFeedback();
       busy=false; $("pedSend").disabled=false;
@@ -2259,7 +2315,7 @@ $("resetConfirm").onclick=()=>{
     if(star){
       const index=Array.from($("pedBody").querySelectorAll(".hint-group")).indexOf(star.closest(".hint-group"));
       selectedHints.set(star.dataset.word,star.dataset.kind);
-      render();
+      render(); save();
       if(event.detail===0) $("pedBody").querySelectorAll(".hint-group")[index]?.querySelector("button.blk")?.focus({preventScroll:true});
       return;
     }
@@ -2276,7 +2332,7 @@ $("resetConfirm").onclick=()=>{
     $("pedHintDialog").showModal();
   });
   $("pedHintClose").onclick=()=>$("pedHintDialog").close();
-  $("pedReveal").onclick=()=>{ solved=true; $("pedSend").disabled=true; feedback("Solució descoberta."); render(); $("pedTitle").innerHTML=`<span class="rev">${escapeHtml(title)}</span> <small style="color:var(--err)">— Descobert</small>`; showArticleSource(title); showArticleImage(round,title); };
+  $("pedReveal").onclick=()=>{ solved=true; solution="revealed"; $("pedSend").disabled=true; feedback("Solució descoberta."); render(); renderSolution(); save(); showArticleSource(title); showArticleImage(round,title); };
   $("pedCopyCode").onclick=async()=>{
     const code=$("pedShareCode").value, current=round;
     try{
@@ -2316,7 +2372,16 @@ $("resetConfirm").onclick=()=>{
   document.querySelectorAll('input[name="pedExclude"]').forEach(input=>input.addEventListener("change",updateFilterSummary));
   updateFilterSummary();
   $("pedNew").onclick=()=>loadArticle();
-  loadArticle();
+  try{
+    const saved=localStorage.getItem(KEY);
+    if(saved===null) loadArticle();
+    else restore(JSON.parse(saved));
+  }catch(error){
+    console.error("No s'ha pogut recuperar la partida de Viquipèdia.",error);
+    $("pedStorageStatus").textContent="No s'ha pogut recuperar la partida desada. Prem «Nou article» per començar una partida nova.";
+    $("pedTitle").textContent="No s'ha pogut recuperar l'article.";
+    $("pedSend").disabled=true; $("pedReveal").disabled=true;
+  }
 })();
 </script>
 </body>
