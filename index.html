@@ -231,8 +231,10 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
     <div class="row-act">
       <button class="btn pri" id="setNew">Nou repte</button>
       <button class="btn" id="setToday">Repte diari</button>
+      <button class="btn" id="setSaved" disabled>Partida guardada</button>
     </div>
     <div id="setMode" class="game-mode" role="status"></div>
+    <div id="setStorageStatus" role="status"></div>
   </div>
   <div class="box set-hud">
     <div><small style="color:var(--muted)">PROGRÉS</small><div style="font-size:1.1rem;font-weight:800"><span id="setFound">0</span> / <span id="setGoal">6</span></div></div>
@@ -263,6 +265,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
     <div class="row-act">
       <button class="btn pri" id="wdWiki">Mot del Viccionari</button>
       <button class="btn" id="wdToday">Repte diari</button>
+      <button class="btn" id="wdSaved" disabled>Partida guardada</button>
     </div>
     <div id="wdMode" class="game-mode" role="status"></div>
     <div id="wdNotice" class="game-notice" role="status"></div>
@@ -285,10 +288,12 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
     <div class="row-act">
       <button class="btn pri" id="cxoRand">Aleatòria</button>
       <button class="btn" id="cxoToday">Repte diari</button>
+      <button class="btn" id="cxoSaved" disabled>Partida guardada</button>
       <button class="btn" id="cxoClueBtn" disabled>Pista</button>
       <button class="btn" id="cxoReveal">Mostra la paraula</button>
     </div>
     <div id="cxoMode" class="game-mode" role="status"></div>
+    <div id="cxoStorageStatus" role="status"></div>
   </div>
   <div class="stats">
     <div class="stat"><small>Intents</small><b id="cxoTries">0</b></div>
@@ -464,6 +469,8 @@ const localDay=()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.g
 const formatDay=date=>{ const [year,month,day]=date.split("-"); return `${day}/${month}/${year}`; };
 const showGameMode=(id,mode,date="")=>{ $(id).textContent=`Partida actual: ${mode}${date?` · ${formatDay(date)}`:""}`; };
 const daySeed=(day,salt)=>{ let h=salt>>>0; for(const c of day) h=Math.imul(h^c.charCodeAt(0),16777619)>>>0; return h; };
+const validContextWord=word=>typeof word==="string"&&/^\p{L}[\p{L}\p{M}·’'-]*$/u.test(word);
+const sameContextWord=(a,b)=>a.toLowerCase().normalize("NFC")===b.toLowerCase().normalize("NFC");
 const dailyStatusIds={set:"setDailyStatus",contexto:"cxoDailyStatus",wordle:"wdDailyStatus",pedantle:"pedDailyStatus"};
 const unsavedDailyWins=new Set();
 const dailyWinKey=(game,date)=>`${game}:${date}`;
@@ -471,10 +478,24 @@ function refreshDailyStatus(game){
   const date=localDay(), target=$(dailyStatusIds[game]), key=dailyWinKey(game,date);
   let solved=false, unsaved=unsavedDailyWins.has(key);
   try{
-    if(game==="set"||game==="contexto"){
+    if(game==="set"){
       const value=localStorage.getItem(`daily_solved_v1_${game}_${date}`);
       if(value!==null&&value!=="1") throw new Error("Estat diari invàlid.");
       solved=value==="1";
+    }else if(game==="contexto"){
+      const marker=localStorage.getItem(`daily_solved_v1_${game}_${date}`);
+      if(marker!==null&&marker!=="1") throw new Error("Estat diari invàlid.");
+      const value=localStorage.getItem(`mot_a_mot_ca_daily_v1_${date}`);
+      if(value!==null){
+        const saved=JSON.parse(value);
+        if(!saved||saved.version!==1||!validContextWord(saved.word)||
+          !Array.isArray(saved.guesses)||!saved.guesses.every(validContextWord)||
+          !["","won","revealed"].includes(saved.solution)) throw new Error("Estat diari invàlid.");
+        if(saved.solution==="won"&&!saved.guesses.some(word=>sameContextWord(word,saved.word)))
+          throw new Error("Resultat diari invàlid.");
+        solved=saved.solution==="won";
+      }
+      solved=solved||marker==="1";
     }else if(game==="pedantle"){
       const value=localStorage.getItem(`viquipedia_ca_daily_v1_${date}`);
       if(value!==null){
@@ -1466,8 +1487,70 @@ $("resetConfirm").onclick=()=>{
 (() => {
   const COLS=["red","green","purple"], SHPS=["oval","diamond","squiggle"], NUMS=[1,2,3], SHDS=["solid","striped","open"];
   const HEX={red:"#d93025",green:"#188038",purple:"#6a3d9a"};
-  let board=[], sets=[], found=[], keys=new Set(), sel=[], over=false, sec=0, iv=null, ord=0, boardDay=null;
+  const DAILY_KEY="set_ca_daily_v1", SAVED_KEY="set_ca_round_v1";
+  let dailyRounds={}, dailyStorageReady=true, board=[], sets=[], found=[], keys=new Set(), sel=[], over=false, sec=0, iv=null, ord=0, boardDay=null;
   const isSet=(a,b,c)=>["color","shape","number","shading"].every(k=>(a[k]===b[k]&&b[k]===c[k])||(a[k]!==b[k]&&a[k]!==c[k]&&b[k]!==c[k]));
+  const findSets=cards=>{
+    const all=[];
+    for(let i=0;i<10;i++)for(let j=i+1;j<11;j++)for(let k=j+1;k<12;k++)
+      if(isSet(cards[i],cards[j],cards[k])) all.push([i,j,k]);
+    return all;
+  };
+  const validateRound=saved=>{
+    const validCard=card=>card&&COLS.includes(card.color)&&SHPS.includes(card.shape)&&
+      NUMS.includes(card.number)&&SHDS.includes(card.shading);
+    if(!saved||saved.version!==1||!Array.isArray(saved.board)||saved.board.length!==12||
+      !saved.board.every(validCard)||new Set(saved.board.map(card=>`${card.color}-${card.shape}-${card.number}-${card.shading}`)).size!==12||
+      !Array.isArray(saved.keys)||!Array.isArray(saved.sel)||saved.sel.length>2||
+      !saved.sel.every(index=>Number.isSafeInteger(index)&&index>=0&&index<12)||
+      new Set(saved.sel).size!==saved.sel.length||!Number.isSafeInteger(saved.sec)||saved.sec<0||
+      typeof saved.over!=="boolean") throw new Error("La partida del SET desada no és vàlida.");
+    const all=findSets(saved.board), normalizedKeys=saved.keys.map(key=>{
+      if(typeof key!=="string"||!/^([0-9]|1[01])-(?:[0-9]|1[01])-(?:[0-9]|1[01])$/.test(key)) return null;
+      const indices=key.split("-").map(Number);
+      if(new Set(indices).size!==3) return null;
+      const normalized=indices.sort((a,b)=>a-b).join("-");
+      return all.some(set=>set.join("-")===normalized)?normalized:null;
+    });
+    if(normalizedKeys.includes(null)||new Set(normalizedKeys).size!==normalizedKeys.length||
+      (saved.over!==(normalizedKeys.length===all.length))) throw new Error("El progrés de la partida del SET no és vàlid.");
+    return {...saved,keys:normalizedKeys,sets:all};
+  };
+  const readDailyRounds=()=>{
+    const raw=localStorage.getItem(DAILY_KEY);
+    if(raw===null) return {};
+    const rounds=JSON.parse(raw);
+    if(!rounds||typeof rounds!=="object"||Array.isArray(rounds)||
+      !Object.entries(rounds).every(([date,saved])=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&validateRound(saved)))
+      throw new Error("El progrés diari del SET no és vàlid.");
+    return rounds;
+  };
+  try{ dailyRounds=readDailyRounds(); }
+  catch(error){
+    dailyStorageReady=false;
+    console.error("No s'ha pogut recuperar el progrés diari del SET.",error);
+    $("setStorageStatus").textContent="No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.";
+  }
+  const roundState=()=>({version:1,board,keys:[...keys],sel,sec,over});
+  const saveRound=()=>{
+    if(boardDay||board.length!==12) return true;
+    return saveProgress(SAVED_KEY,{version:1,board,keys:[...keys],sel,sec,over},"setStorageStatus");
+  };
+  const saveDailyRound=()=>{
+    if(!boardDay||board.length!==12) return true;
+    if(!dailyStorageReady){
+      $("setStorageStatus").textContent="No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.";
+      return false;
+    }
+    dailyRounds[boardDay]=roundState();
+    return saveProgress(DAILY_KEY,dailyRounds,"setStorageStatus");
+  };
+  const saveCurrentRound=()=>boardDay?saveDailyRound():saveRound();
+  const readSavedRound=()=>{
+    const raw=localStorage.getItem(SAVED_KEY);
+    if(raw===null) return null;
+    return validateRound(JSON.parse(raw));
+  };
   const svg=(s,c,sh)=>{
     const col=HEX[c], fill=sh==="solid"?col:sh==="striped"?`url(#st-${c})`:"none";
     const d=s==="oval"?`<rect x="10" y="5" width="30" height="90" rx="15" fill="${fill}" stroke="${col}" stroke-width="5"/>`
@@ -1489,14 +1572,18 @@ $("resetConfirm").onclick=()=>{
         $("setBoard").querySelectorAll(".hint").forEach(x=>x.classList.remove("hint"));
         const p=sel.indexOf(i); if(p>-1)sel.splice(p,1); else if(sel.length<3)sel.push(i); render();
         if(sel.length===3){
-          const [a,b,c]=sel, k=[...sel].sort().join("-");
+          const [a,b,c]=sel, k=[...sel].sort((a,b)=>a-b).join("-");
           if(isSet(board[a],board[b],board[c])&&!keys.has(k)){
             keys.add(k); found.push({cards:[board[a],board[b],board[c]].sort((x,y)=>x.number-y.number),ord:ord++});
             found.sort((x,y)=>(Math.min(...x.cards.map(z=>z.number))*10+x.cards.reduce((s,z)=>s+z.number,0))-(Math.min(...y.cards.map(z=>z.number))*10+y.cards.reduce((s,z)=>s+z.number,0))||x.ord-y.ord);
             $("setMsg").textContent=`Set ${found.length} de ${sets.length} trobat!`;
-            if(found.length>=sets.length){ over=true; clearInterval(iv); $("setMsg").textContent=`Completat en ${formatTime(sec)}!`; if(boardDay) markDailySolved("set",boardDay); }
+            if(found.length>=sets.length){ over=true; clearInterval(iv); $("setMsg").textContent=`Completat en ${formatTime(sec)}!`; }
           } else $("setMsg").textContent=keys.has(k)?"Ja trobat":"No és un SET";
-          sel=[]; setTimeout(render,250);
+          sel=[]; saveCurrentRound();
+          if(over&&boardDay) markDailySolved("set",boardDay);
+          setTimeout(render,250);
+        }else{
+          saveCurrentRound();
         }
       };
       $("setBoard").appendChild(el);
@@ -1507,27 +1594,73 @@ $("resetConfirm").onclick=()=>{
       :`<span style="color:var(--muted);font-size:.85rem">Cap encara.</span>`;
   };
   const init=(daily=false)=>{
+  if(board.length) saveCurrentRound();
     const deck=[]; COLS.forEach(c=>SHPS.forEach(s=>NUMS.forEach(n=>SHDS.forEach(sh=>deck.push({color:c,shape:s,number:n,shading:sh})))));
     const date=localDay();
     let seed=daySeed(date,0x534554);
     const random=()=>{ seed=(seed+0x6d2b79f5)>>>0; let x=seed; x=Math.imul(x^(x>>>15),x|1); x^=x+Math.imul(x^(x>>>7),x|61); return ((x^(x>>>14))>>>0)/4294967296; };
     const shuffle=cards=>{ const copy=[...cards]; for(let i=copy.length-1;i>0;i--){ const j=Math.floor(random()*(i+1)); [copy[i],copy[j]]=[copy[j],copy[i]]; } return copy; };
     let generated=false;
-    for(let t=0;t<250;t++){ const smp=(daily?shuffle(deck):shuf(deck)).slice(0,12), all=[];
-      for(let i=0;i<10;i++)for(let j=i+1;j<11;j++)for(let k=j+1;k<12;k++)if(isSet(smp[i],smp[j],smp[k]))all.push([i,j,k]);
+    for(let t=0;t<250;t++){ const smp=(daily?shuffle(deck):shuf(deck)).slice(0,12), all=findSets(smp);
       if(all.length>=6){ board=smp; sets=all; generated=true; break; }
     }
     if(!generated){ $("setMsg").textContent="No s'ha pogut generar un tauler nou. Torna-ho a provar."; return; }
     boardDay=daily?date:null;
+    const savedDaily=daily&&dailyRounds[date]?validateRound(dailyRounds[date]):null;
+    if(savedDaily){
+      board=savedDaily.board; sets=savedDaily.sets;
+    }
     showGameMode("setMode",daily?"repte diari":"aleatòria",daily?date:"");
+    $("setToday").disabled=daily; $("setSaved").disabled=!daily;
     refreshDailyStatus("set");
-    found=[]; keys.clear(); sel=[]; over=false; ord=0; sec=0; $("setTime").textContent="00:00"; $("setMsg").textContent="Tria 3 cartes.";
-    clearInterval(iv); iv=setInterval(()=>{ sec++; $("setTime").textContent=formatTime(sec); },1000);
+    found=[]; keys.clear(); sel=[]; over=false; ord=0; sec=0;
+    if(savedDaily){
+      keys=new Set(savedDaily.keys); sel=[...savedDaily.sel]; over=savedDaily.over; sec=savedDaily.sec; ord=savedDaily.keys.length;
+      found=savedDaily.keys.map((key,index)=>({
+        cards:key.split("-").map(Number).map(i=>board[i]).sort((a,b)=>a.number-b.number),
+        ord:index
+      }));
+      found.sort((a,b)=>(Math.min(...a.cards.map(card=>card.number))*10+a.cards.reduce((sum,card)=>sum+card.number,0))-
+        (Math.min(...b.cards.map(card=>card.number))*10+b.cards.reduce((sum,card)=>sum+card.number,0))||a.ord-b.ord);
+    }
+    $("setTime").textContent=formatTime(sec);
+    $("setMsg").textContent=over?`Completat en ${formatTime(sec)}!`:"Tria 3 cartes.";
+    $("setStorageStatus").textContent=dailyStorageReady?"":"No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.";
+    clearInterval(iv);
+    if(!over) iv=setInterval(()=>{ sec++; $("setTime").textContent=formatTime(sec); saveCurrentRound(); },1000);
     render();
+    if(daily) saveDailyRound();
+    else saveRound();
   };
-  $("setClr").onclick=()=>{ sel=[]; render(); };
-  $("setHint").onclick=()=>{ const r=sets.find(s=>!keys.has([...s].sort().join("-"))); if(r){ $("setBoard").children[r[0]].classList.add("hint"); $("setMsg").textContent="Pista en taronja."; } };
-  $("setNew").onclick=()=>init(); $("setToday").onclick=()=>init(true); init(true);
+  const restoreSaved=()=>{
+    try{
+      const saved=readSavedRound();
+      if(!saved){ $("setStorageStatus").textContent="No hi ha cap partida del SET guardada."; return; }
+      board=saved.board; sets=saved.sets; keys=new Set(saved.keys); sel=saved.sel;
+      found=saved.keys.map((key,index)=>({
+        cards:key.split("-").map(Number).map(i=>board[i]).sort((a,b)=>a.number-b.number),
+        ord:index
+      }));
+      found.sort((a,b)=>(Math.min(...a.cards.map(card=>card.number))*10+a.cards.reduce((sum,card)=>sum+card.number,0))-
+        (Math.min(...b.cards.map(card=>card.number))*10+b.cards.reduce((sum,card)=>sum+card.number,0))||a.ord-b.ord);
+      over=saved.over; sec=saved.sec; ord=saved.keys.length; boardDay=null;
+      showGameMode("setMode","habitual"); $("setToday").disabled=false; $("setSaved").disabled=true;
+      refreshDailyStatus("set");
+      $("setTime").textContent=formatTime(sec);
+      $("setMsg").textContent=over?`Completat en ${formatTime(sec)}!`:"Tria 3 cartes.";
+      clearInterval(iv);
+      if(!over) iv=setInterval(()=>{ sec++; $("setTime").textContent=formatTime(sec); },1000);
+      $("setStorageStatus").textContent=""; render();
+    }catch(error){
+      console.error("No s'ha pogut recuperar la partida del SET.",error);
+      $("setStorageStatus").textContent="No s'ha pogut recuperar la partida guardada del SET.";
+    }
+  };
+  $("setClr").onclick=()=>{ sel=[]; render(); saveCurrentRound(); };
+  $("setHint").onclick=()=>{ const r=sets.find(s=>!keys.has([...s].sort((a,b)=>a-b).join("-"))); if(r){ $("setBoard").children[r[0]].classList.add("hint"); $("setMsg").textContent="Pista en taronja."; } };
+  $("setNew").onclick=()=>init(); $("setToday").onclick=()=>init(true); $("setSaved").onclick=restoreSaved;
+  window.addEventListener("pagehide",saveCurrentRound);
+  init(true);
 })();
 
 /* ==================== 3. WORDLE ==================== */
@@ -1707,7 +1840,7 @@ $("resetConfirm").onclick=()=>{
     const j=Math.floor(shuffleSeed/0x100000000*(i+1));
     [WORDS[i],WORDS[j]]=[WORDS[j],WORDS[i]];
   }
-  const dict=new Set([...WORDS,...cedillaWords,...EXTRA_DICTIONARY].map(wordleNorm).filter(w=>w.length===5&&!invalidWords.has(norm(w).toUpperCase()))), DAILY_KEY="wd_ca_daily_v1", ROWS=[["Q","W","E","R","T","Y","U","I","O","P"],["A","S","D","F","G","H","J","K","L","Ç"],["ENVIAR","Z","X","C","V","B","N","M","ESBORRA"]];
+  const dict=new Set([...WORDS,...cedillaWords,...EXTRA_DICTIONARY].map(wordleNorm).filter(w=>w.length===5&&!invalidWords.has(norm(w).toUpperCase()))), DAILY_KEY="wd_ca_daily_v1", SAVED_KEY="wd_ca_round_v1", ROWS=[["Q","W","E","R","T","Y","U","I","O","P"],["A","S","D","F","G","H","J","K","L","Ç"],["ENVIAR","Z","X","C","V","B","N","M","ESBORRA"]];
   let dailyGames={}, storageReady=true, day="", secret="", secretDisplay="", roundMode="daily", guesses=[], cur="", over=false, won=false, busy=false, emos=[], round=0;
   const toast=makeToast($("wdToast"));
   try{
@@ -1727,6 +1860,22 @@ $("resetConfirm").onclick=()=>{
     const saved=storageReady&&saveProgress(DAILY_KEY,dailyGames,"wdStorageStatus");
     const game=dailyGames[date];
     if(game) dailySaveOutcome("wordle",date,game.guesses.includes(game.word),saved);
+    return saved;
+  };
+  const saveSaved=()=>saveProgress(SAVED_KEY,{
+    version:1,word:secretDisplay,guesses:guesses.map(guess=>guess.w),over,won
+  },"wdStorageStatus");
+  const readSaved=()=>{
+    const value=localStorage.getItem(SAVED_KEY);
+    if(value===null) return null;
+    const saved=JSON.parse(value);
+    const validWord=word=>typeof word==="string"&&Array.from(word).length===5&&/^[A-ZÇ]{5}$/.test(wordleNorm(word));
+    if(!saved||saved.version!==1||!validWord(saved.word)||!Array.isArray(saved.guesses)||
+      saved.guesses.length>6||!saved.guesses.every(word=>typeof word==="string"&&/^[A-ZÇ]{5}$/.test(word))||
+      typeof saved.over!=="boolean"||typeof saved.won!=="boolean") throw new Error("La partida guardada no és vàlida.");
+    const guessed=saved.guesses.some(word=>wordleNorm(word)===wordleNorm(saved.word));
+    if(saved.won!==guessed||saved.over!==(guessed||saved.guesses.length===6))
+      throw new Error("El resultat de la partida guardada no és vàlid.");
     return saved;
   };
   $("wdSub").textContent=`5 lletres · 6 intents · ${WORDS.length} mots · sense accents ni dièresi`;
@@ -1753,16 +1902,19 @@ $("resetConfirm").onclick=()=>{
     guesses.forEach(g=>g.w.split("").forEach((ch,i)=>{ const letter=wordleNorm(ch); if(!best[letter]||rk[g.ev[i]]>rk[best[letter]])best[letter]=g.ev[i]; }));
     $("wdKb").querySelectorAll(".key").forEach(b=>{ const letter=wordleNorm(b.dataset.k); b.classList.remove("absent","present","correct"); if(best[letter])b.classList.add(best[letter]); });
   };
-  const start=(word,mode,date="")=>{
+  const start=(word,mode,date="",saved=null)=>{
     ++round;
     roundMode=mode; day=date;
     secretDisplay=word.toUpperCase();
     secret=wordleNorm(secretDisplay);
     $("wdWiki").disabled=false;
-    showGameMode("wdMode",mode==="wiki"?"mot del Viccionari":mode==="local"?"aleatòria (llista diària)":"repte diari",day);
+    $("wdToday").disabled=mode==="daily"; $("wdSaved").disabled=mode!=="daily";
+    showGameMode("wdMode",mode==="wiki"?"mot del Viccionari":mode==="local"?"aleatòria (llista diària)":mode==="saved"?"habitual":"repte diari",day);
     $("wdNotice").textContent="";
-    guesses=[]; cur=""; over=false; won=false; busy=false; emos=[];
-    $("wdEnd").style.display="none"; $("wdNextBtn").textContent=mode==="daily"?"Mot del Viccionari":"Següent"; refreshBadge(); render();
+    guesses=saved?saved.guesses.map(word=>({w:word,ev:evalG(wordleNorm(word),secret)})):[]; cur="";
+    over=saved?.over||false; won=saved?.won||false; busy=false; emos=guesses.map(guess=>emoji(guess.ev));
+    $("wdEnd").style.display=over?"flex":"none"; $("wdNextBtn").textContent=mode==="daily"?"Mot del Viccionari":"Següent"; refreshBadge(); render();
+    if(mode==="wiki"||mode==="local") saveSaved();
   };
   const startDaily=()=>{
     const date=localDay();
@@ -1810,7 +1962,7 @@ $("resetConfirm").onclick=()=>{
     }
   }
   const showEnd=()=>{
-    const label=roundMode==="wiki"?"Viccionari":roundMode==="local"?"llista diària":day;
+    const label=roundMode==="wiki"?"Viccionari":roundMode==="local"?"llista diària":roundMode==="saved"?"habitual":day;
     openModal(won?"L'has encertat!":"Sense intents", won?`${label} · ${secretDisplay} · ${guesses.length}/6`:`Era ${secretDisplay}`, emos.join("\n"),
       ()=>navigator.clipboard?.writeText([`Parauleta ${label} (${won?guesses.length:"X"}/6)`,...emos].join("\n")).then(()=>toast("Copiat!")), startWiki, roundMode==="daily"?"Mot del Viccionari":"Següent");
   };
@@ -1862,6 +2014,7 @@ $("resetConfirm").onclick=()=>{
       if(roundMode==="daily"){ dailyGames[day].guesses=guesses.map(g=>g.w); saveDaily(); }
       if(cand===secret){ over=won=true; refreshBadge(); $("wdEnd").style.display="flex"; toast("Genial!"); const current=round; setTimeout(()=>{if(current===round)showEnd();},400); }
       else if(guesses.length>=6){ over=true; refreshBadge(); $("wdEnd").style.display="flex"; toast(`Era ${secretDisplay}`,2200); const current=round; setTimeout(()=>{if(current===round)showEnd();},500); }
+      if(roundMode!=="daily") saveSaved();
       return;
     }
     const ch=k==="Ç"?"Ç":norm(k).toUpperCase();
@@ -1870,6 +2023,16 @@ $("resetConfirm").onclick=()=>{
   document.addEventListener("keydown",e=>{ if(activeGame!=="wordle"||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]")||$("modalBg").classList.contains("show"))return; if(e.key==="Enter"||e.key==="Backspace"||/^[a-zA-ZçÇàèéíòóúüÀÈÉÍÓÚÜ]$/.test(e.key)){ e.preventDefault(); onKey(e.key.toUpperCase()); } });
   $("wdToday").onclick=startDaily;
   $("wdWiki").onclick=startWiki;
+  $("wdSaved").onclick=()=>{
+    try{
+      const saved=readSaved();
+      if(saved===null){ $("wdStorageStatus").textContent="No hi ha cap partida habitual guardada."; return; }
+      start(saved.word,"saved","",saved);
+    }catch(error){
+      console.error("No s'ha pogut recuperar la partida guardada de Parauleta.",error);
+      $("wdStorageStatus").textContent="No s'ha pogut recuperar la partida guardada.";
+    }
+  };
   $("wdNextBtn").onclick=startWiki; $("wdResBtn").onclick=showEnd;
   startDaily();
 })();
@@ -1906,7 +2069,38 @@ $("resetConfirm").onclick=()=>{
     return randomWords;
   }
 
-  let secret="", secretNorm="", secretIndex=-1, guesses=[], solved=false, ranks=null, round=0, dailyDay=null;
+  let secret="", secretNorm="", secretIndex=-1, guesses=[], solved=false, ranks=null, round=0, dailyDay=null, dailyResult="";
+  const savedProgressKey="mot_a_mot_ca_round_v1";
+  const dailyProgressKey=date=>`mot_a_mot_ca_daily_v1_${date}`;
+  const validWord=validContextWord;
+  function readProgress(key){
+    const value=localStorage.getItem(key);
+    if(value===null) return null;
+    const saved=JSON.parse(value);
+    if(!saved||saved.version!==1||!validWord(saved.word)||!Array.isArray(saved.guesses)||
+      !saved.guesses.every(validWord)||!["","won","revealed"].includes(saved.solution)) throw new Error("Partida desada invàlida.");
+    if(saved.solution==="won"&&!saved.guesses.some(word=>sameContextWord(word,saved.word)))
+      throw new Error("Resultat diari desat invàlid.");
+    return saved;
+  }
+  const readDailyProgress=date=>readProgress(dailyProgressKey(date));
+  function saveRoundProgress(){
+    const state={version:1,word:secret,guesses:guesses.map(guess=>guess.label),solution:dailyResult};
+    const key=dailyDay?dailyProgressKey(dailyDay):savedProgressKey;
+    try{
+      localStorage.setItem(key,JSON.stringify(state));
+      $("cxoStorageStatus").textContent="";
+      if(dailyDay) dailySaveOutcome("contexto",dailyDay,dailyResult==="won",true);
+      return true;
+    }catch(error){
+      console.error("No s'ha pogut desar la partida de Mot a mot.",error);
+      $("cxoStorageStatus").textContent=dailyDay
+        ?"No s'ha pogut desar la partida diària; els canvis no es desaran."
+        :"No s'ha pogut desar la partida habitual; els canvis no es desaran.";
+      if(dailyDay) dailySaveOutcome("contexto",dailyDay,dailyResult==="won",false);
+      return false;
+    }
+  }
 
   const render=()=>{
     const s=[...guesses].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
@@ -1921,12 +2115,14 @@ $("resetConfirm").onclick=()=>{
     $("cxoBest").textContent=ranked.length?Math.min(...ranked):"—";
   };
 
-  function startRound(word, date=null, mode="aleatòria"){
+  function startRound(word, date=null, mode="aleatòria", saved=null, saveInitial=true){
     ++round;
     dailyDay=date; refreshDailyStatus("contexto");
-    secret=word; secretNorm=semanticNorm(word); guesses=[]; solved=false; ranks=null;
+    $("cxoToday").disabled=!!date; $("cxoSaved").disabled=!date;
+    secret=saved?.word||word; secretNorm=semanticNorm(secret); guesses=[]; solved=false; dailyResult=""; ranks=null;
     $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true;
     $("cxoClue").textContent=""; $("cxoClue").style.display="none"; $("cxoInput").value=""; $("cxoForms").innerHTML="";
+    $("cxoStorageStatus").textContent="";
     showGameMode("cxoMode",date?"repte diari":mode,date||""); $("cxoHint").textContent="Preparant el mapa semàntic…"; $("cxoList").innerHTML="";
     $("cxoTries").textContent="0"; $("cxoBest").textContent="—";
     try{
@@ -1939,12 +2135,27 @@ $("resetConfirm").onclick=()=>{
       order.sort((a,b)=>a===target?-1:b===target?1:scores[b]-scores[a]||a-b);
       ranks=new Uint32Array(model.size); order.forEach((index,i)=>{ ranks[index]=i+1; });
       $("cxoSize").textContent=model.size.toLocaleString("ca");
-      $("cxoSend").disabled=false; $("cxoClueBtn").disabled=false;
-      $("cxoHint").textContent="A punt! Una posició més baixa indica més relació.";
+      if(saved){
+        guesses=saved.guesses.map(label=>{
+          const index=model.pick(label);
+          return index===undefined
+            ?{n:semanticNorm(label),label,rank:null}
+            :{n:semanticNorm(model.words[index]),i:index,label:model.words[index],rank:ranks[index]};
+        });
+        dailyResult=saved.solution;
+        if(dailyResult==="won"&&!guesses.some(guess=>guess.i===secretIndex))
+          throw new Error("El progrés diari no coincideix amb el mot secret.");
+        solved=dailyResult!=="";
+      }
+      $("cxoSend").disabled=solved; $("cxoClueBtn").disabled=solved;
+      $("cxoHint").textContent=dailyResult==="won"
+        ?`🎉 Encert! Era «${secret}» en ${guesses.length} ${guesses.length===1?"intent":"intents"}.`
+        :dailyResult==="revealed"?`El mot secret era «${secret}».`:"A punt! Una posició més baixa indica més relació.";
       render();
+      if(!saved&&saveInitial) saveRoundProgress();
     }catch(error){
       console.error("No s'ha pogut carregar el model semàntic.",error);
-      $("cxoHint").textContent="No s'ha pogut carregar el model semàntic. Torna a generar el fitxer del joc.";
+      $("cxoHint").textContent=saved?"No s'ha pogut recuperar la partida diària desada.":"No s'ha pogut carregar el model semàntic. Torna a generar el fitxer del joc.";
     }
   }
 
@@ -1970,6 +2181,7 @@ $("resetConfirm").onclick=()=>{
         if($("cxoInput").value.trim()===raw) $("cxoInput").value="";
         $("cxoHint").textContent="Mot trobat al Viccionari, però desconegut pel model: no se'n pot calcular la posició.";
         render();
+        saveRoundProgress();
       }catch(error){
         if(current!==round||solved) return;
         console.error("No s'ha pogut consultar el Viccionari.",error);
@@ -1982,15 +2194,19 @@ $("resetConfirm").onclick=()=>{
     const rk=ranks[index];
     guesses.push({n:k,i:index,label:model.words[index],rank:rk});
     $("cxoInput").value=""; $("cxoForms").innerHTML="";
-    if(index===secretIndex){ solved=true; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoHint").textContent=`🎉 Encert! Era «${secret}» en ${guesses.length} ${guesses.length===1?"intent":"intents"}.`; if(dailyDay) markDailySolved("contexto",dailyDay); }
+    if(index===secretIndex){ solved=true; dailyResult="won"; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoHint").textContent=`🎉 Encert! Era «${secret}» en ${guesses.length} ${guesses.length===1?"intent":"intents"}.`; }
     else $("cxoHint").textContent=`Posició ${rk.toLocaleString("ca")} de ${ranks.length.toLocaleString("ca")}. Com més baixa, més relació.`;
     render();
+    saveRoundProgress();
+    if(dailyDay&&dailyResult==="won") markDailySolved("contexto",dailyDay);
   }
 
   $("cxoReveal").onclick=()=>{
-    if(!secret) return;
+    if(!secret||solved) return;
     solved=true; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoForms").innerHTML="";
+    dailyResult="revealed";
     $("cxoHint").innerHTML=`El mot secret era <b style="color:var(--err)">${escapeHtml(secret)}</b>.`;
+    saveRoundProgress();
   };
   $("cxoClueBtn").onclick=async()=>{
     const current=round, word=secret, target=secretNorm;
@@ -2029,7 +2245,28 @@ $("resetConfirm").onclick=()=>{
       $("cxoHint").textContent="No s'ha pogut preparar la partida aleatòria. Comprova el model semàntic.";
     }
   };
-  $("cxoToday").onclick=()=>{ const date=localDay(); startRound(dailySeed(date),date); };
+  $("cxoToday").onclick=()=>{
+    const date=localDay();
+    let saved=null;
+    try{ saved=readDailyProgress(date); }
+    catch(error){
+      console.error("No s'ha pogut recuperar la partida diària de Mot a mot.",error);
+      startRound(dailySeed(date),date,"repte diari",null,false);
+      $("cxoStorageStatus").textContent="No s'ha pogut recuperar la partida diària desada; s'ha començat una partida nova.";
+      return;
+    }
+    startRound(dailySeed(date),date,"repte diari",saved);
+  };
+  $("cxoSaved").onclick=()=>{
+    try{
+      const saved=readProgress(savedProgressKey);
+      if(saved===null){ $("cxoStorageStatus").textContent="No hi ha cap partida habitual guardada."; return; }
+      startRound(saved.word,null,"habitual",saved);
+    }catch(error){
+      console.error("No s'ha pogut recuperar la partida guardada de Mot a mot.",error);
+      $("cxoStorageStatus").textContent="No s'ha pogut recuperar la partida guardada.";
+    }
+  };
   $("cxoToday").onclick();
 })();
 
@@ -2341,6 +2578,7 @@ $("resetConfirm").onclick=()=>{
     activeKey=key;
     const daily=key!==KEY;
     showGameMode("pedMode",daily?"repte diari":"habitual",daily?key.slice(DAILY_KEY.length):"");
+    $("pedToday").disabled=daily;
     $("pedSaved").disabled=!daily;
     refreshDailyStatus("pedantle");
   }
