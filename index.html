@@ -112,6 +112,14 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .game-mode{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);font-size:.85rem;font-weight:700}
 .game-notice{width:100%;font-size:.8rem}
 .game-notice:empty{display:none}
+#loadingScreen{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:var(--bg);transition:opacity .24s ease,visibility .24s ease}
+#loadingScreen.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.loading-card{display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 32px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.08);text-align:center}
+.loading-spinner{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--text);border-radius:50%;animation:loading-spin .8s linear infinite}
+.loading-title{font-size:1.05rem;font-weight:800}
+.loading-message{color:var(--muted);font-size:.85rem}
+@keyframes loading-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#loadingScreen{transition:none}.loading-spinner{animation:none}}
 @media(max-width:360px){.daily-status{font-size:.65rem;padding:4px 5px}}
 .stat{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .stat small{display:block;font-size:.65rem;text-transform:uppercase;color:var(--muted)}
@@ -188,6 +196,13 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
 </style>
 </head>
 <body>
+<div id="loadingScreen" role="status" aria-live="polite">
+  <div class="loading-card">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span class="loading-title">Jocs en català</span>
+    <span class="loading-message">Carregant els jocs…</span>
+  </div>
+</div>
 <div class="hub ped-active">
   <nav class="nav" aria-label="Selector de jocs">
     <button class="tab active" data-g="pedantle">Viquipèdia</button>
@@ -2848,6 +2863,10 @@ $("resetConfirm").onclick=()=>{
   }
 })();
 refreshDailyStatuses();
+const loadingScreen=$("loadingScreen");
+loadingScreen.setAttribute("aria-hidden","true");
+loadingScreen.classList.add("is-hidden");
+setTimeout(()=>loadingScreen.remove(),240);
 </script>
 </body>
 </html>
