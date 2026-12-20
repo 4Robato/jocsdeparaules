@@ -15,7 +15,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
 .hub{position:sticky;top:0;z-index:200;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;justify-content:center}
-.hub.ped-active{position:relative}
+.hub.ped-active,.hub.context-active{position:relative}
 .nav{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:10px;border:1px solid var(--line);max-width:720px;width:100%;overflow-x:auto}
 .tab{flex:1 0 auto;border:0;background:0;color:var(--muted);font:700 .82rem/1 inherit;padding:9px 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
 .tab.active{background:var(--text);color:#fff}
@@ -130,6 +130,8 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .stat b{font-size:1.05rem}
 .in-row{display:flex;gap:8px;width:100%}.in-row input{flex:1}
 .cxo-list{width:100%;display:flex;flex-direction:column;gap:6px}
+.cxo-hint{width:100%;min-height:18px;font-size:.8rem;color:var(--muted)}
+.cxo-hint.follow{position:sticky;top:var(--cxo-entry-height,49px);z-index:99;background:var(--bg)}
 .cxo-row{display:grid;grid-template-columns:56px 1fr 78px;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
 .cxo-forms{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;font-size:.8rem;color:var(--muted)}
 .cxo-forms:empty{display:none}
@@ -148,7 +150,7 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .ped-options-content p,.ped-help p{margin:8px 0;line-height:1.45}
 .ped-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-size:.82rem;color:var(--muted)}
 #panel-pedantle .in-row input{min-width:0}
-#pedEntry{position:sticky;top:0;z-index:100;width:100%;background:var(--bg);padding:8px 0;margin:-8px 0}
+#pedEntry,#cxoEntry{position:sticky;top:0;z-index:100;width:100%;background:var(--bg);padding:8px 0;margin:-8px 0}
 @media(max-width:460px){.ped-actions{width:100%;margin-left:0}.hdr>.row-act{flex-wrap:nowrap;align-items:stretch}.hdr>.row-act .btn{display:flex;flex:1;min-width:0;align-items:center;justify-content:center}.ped-meta{flex-wrap:wrap}}
 @media(min-width:461px) and (max-width:550px){.ped-actions{width:100%;margin-left:0;flex-wrap:nowrap;align-items:stretch}.ped-actions .btn{display:flex;flex:1;min-width:0;align-items:center;justify-content:center}}
 @media(min-width:550px){.ped-actions{width:100%;margin-left:0}.ped-actions .btn{display:inline-block;flex:0 1 auto;min-width:auto}.ped-actions #pedShareOpen{margin-left:auto}}
@@ -321,12 +323,12 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
     <div class="stat"><small>Millor valor</small><b id="cxoBest" style="color:var(--ok)">—</b></div>
     <div class="stat"><small>Vocabulari</small><b id="cxoSize">—</b></div>
   </div>
-  <div class="in-row">
+  <form id="cxoEntry" class="in-row">
     <input id="cxoInput" type="text" autocomplete="off" aria-label="Mot per provar a Mot a mot" placeholder="Escriu un mot en català…">
-    <button class="btn pri" id="cxoSend">PROVAR</button>
-  </div>
+    <button class="btn pri" id="cxoSend" type="submit">PROVAR</button>
+  </form>
   <div id="cxoForms" class="cxo-forms" aria-live="polite"></div>
-  <div id="cxoHint" role="status" style="font-size:.8rem;color:var(--muted);min-height:18px;width:100%"></div>
+  <div id="cxoHint" class="cxo-hint" role="status"></div>
   <div id="cxoClue" class="box" style="display:none" aria-live="polite"></div>
   <div id="cxoList" class="cxo-list"></div>
   <details class="ped-help">
@@ -395,10 +397,10 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
     <div id="pedShareStatus" role="status" aria-live="polite"></div>
     <button class="btn" id="pedShareClose" style="margin-top:12px">Tanca</button>
   </dialog>
-  <div class="in-row" id="pedEntry">
+  <form class="in-row" id="pedEntry">
     <input id="pedInput" type="text" autocomplete="off" aria-label="Mot per provar a Viquipèdia" placeholder="Prova un mot (p. ex., història, riu, ciutat…)">
-    <button class="btn pri" id="pedSend">PROVAR</button>
-  </div>
+    <button class="btn pri" id="pedSend" type="submit">PROVAR</button>
+  </form>
   <div id="pedFeedback" class="ped-feedback" role="status" aria-live="polite"></div>
   <div class="ped-meta">
     <div id="pedMeta">Intents: <b id="pedTries">0</b> · Encerts: <b id="pedHits">0</b></div>
