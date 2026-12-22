@@ -40,4 +40,4 @@ Connexions i SET funcionen sense connexió després de carregar l'aplicació. Al
 
 El material del projecte al qual s'aplica la llicència es distribueix sota **Creative Commons Reconeixement-NoComercial-CompartirIgual 4.0 Internacional (CC BY-NC-SA 4.0)**. Consulta el [text complet de la llicència](LICENSE.txt) o la [pàgina oficial](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
-El model de vectors fastText incorporat es distribueix sota CC BY-SA 3.0. Les dades de Mot a mot provenen, entre altres fonts documentades, de MCR 3.0 distribuït per Open Multilingual Wordnet sota CC BY 3.0. Els articles i les imatges de Wikimedia poden tenir llicències diferents; l'aplicació mostra l'atribució disponible. Consulta [ESTAT_PROJECTE.md](ESTAT_PROJECTE.md) per als detalls i referències.
+El model de vectors fastText incorporat es distribueix sota CC BY-SA 3.0. Les dades de Mot a mot provenen, entre altres fonts documentades, de MCR 3.0 distribuït per Open Multilingual Wordnet sota CC BY 3.0. Els articles i les imatges de Wikimedia poden tenir llicències diferents; l'aplicació mostra l'atribució disponible.
