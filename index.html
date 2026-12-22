@@ -14,11 +14,23 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
-.hub{position:sticky;top:0;z-index:200;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;justify-content:center}
+.hub{position:sticky;top:0;z-index:200;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;align-items:center;justify-content:center;gap:8px}
 .hub.ped-active,.hub.context-active{position:relative}
-.nav{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:10px;border:1px solid var(--line);max-width:720px;width:100%;overflow-x:auto}
+.nav{display:flex;flex:0 1 720px;min-width:0;gap:4px;background:var(--bg);padding:4px;border-radius:10px;border:1px solid var(--line);max-width:720px;overflow-x:auto}
+.game-picker{display:none}
 .tab{flex:1 0 auto;border:0;background:0;color:var(--muted);font:700 .82rem/1 inherit;padding:9px 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
 .tab.active{background:var(--text);color:#fff}
+.appearance{position:relative;flex:0 0 auto}
+.appearance-trigger{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:1.15rem;cursor:pointer;list-style:none}
+.appearance-trigger::-webkit-details-marker{display:none}
+.appearance-trigger:hover{background:#efefe6}
+.appearance-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:210;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:230px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.appearance-menu strong,.appearance-menu .appearance-status{grid-column:1/-1}
+.appearance-menu strong{font-size:.82rem}
+.appearance-menu button{border:1px solid var(--line);border-radius:7px;padding:7px;background:var(--bg);color:var(--text);font-family:inherit;font-size:.82rem;font-weight:600;line-height:1.2;cursor:pointer}
+.appearance-menu button[aria-pressed="true"]{border-color:var(--text);background:var(--text);color:var(--card)}
+.appearance-menu button:focus-visible,.appearance-trigger:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.appearance-status{font-size:.75rem;color:var(--muted)}
 .panel{display:none;min-height:calc(100dvh - 51px)}
 .panel.active{display:block}
 .wrap{max-width:700px;margin:0 auto;padding:16px 14px 48px;display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -199,6 +211,55 @@ dialog.modal{max-height:calc(100dvh - 32px);overflow:auto}
 dialog.modal::backdrop{background:rgba(0,0,0,.35)}
 .modal-acts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .shake{animation:sh .35s ease}@keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#17191b;--card:#242729;--line:#454a4e;--text:#f1f3f4;--muted:#b5bbc0;
+  --ok:#79d99a;--warn:#ffca78;--err:#ff8580;
+}
+html[data-theme="dark"] .hub{background:rgba(23,25,27,.96)}
+html[data-theme="dark"] .tab.active{background:#e1e5e8;color:#17191b}
+html[data-theme="dark"] .toast span{background:#e1e5e8;color:#17191b}
+html[data-theme="dark"] .appearance-trigger:hover,
+html[data-theme="dark"] .appearance-menu button:not([aria-pressed="true"]){background:#303437}
+html[data-theme="dark"] .btn,html[data-theme="dark"] select,html[data-theme="dark"] input,
+html[data-theme="dark"] .box,html[data-theme="dark"] .set-card,html[data-theme="dark"] .set-mini,
+html[data-theme="dark"] .daily-status,html[data-theme="dark"] .game-mode,html[data-theme="dark"] .stat,
+html[data-theme="dark"] .cxo-row,html[data-theme="dark"] .cxo-forms button,html[data-theme="dark"] .modal{
+  background-color:var(--card);border-color:var(--line);color:var(--text)
+}
+html[data-theme="dark"] .btn:hover:not(:disabled){background:#34383b}
+html[data-theme="dark"] .btn.pri{background:var(--text);color:var(--card);border-color:var(--text)}
+html[data-theme="dark"] .btn.pri:hover:not(:disabled){background:#d6dadd}
+html[data-theme="dark"] #panel-connexions,html[data-theme="dark"] #panel-wordle{background:var(--bg)}
+html[data-theme="dark"] .cx-tile{background:#303437;border-color:#555b5f}
+html[data-theme="dark"] .cx-tile:hover:not(:disabled){background:#3a3f42;border-color:#70777b}
+html[data-theme="dark"] .cx-tile.sel,html[data-theme="dark"] #panel-connexions .cx-tile.sel{background:#555c60;color:#fff}
+html[data-theme="dark"] #panel-connexions .cx-tile{background:#303437}
+html[data-theme="dark"] #panel-connexions .cx-tile:hover:not(:disabled){background:#3a3f42}
+html[data-theme="dark"] .dot{background:#aeb5b9}
+html[data-theme="dark"] .dot.lost{background:#454a4e}
+html[data-theme="dark"] .set-card.sel{background:#303437;border-color:#f1f3f4}
+html[data-theme="dark"] .set-row{background:#292d30;border-color:var(--line)}
+html[data-theme="dark"] .wd-tile{border-color:#555b5f}
+html[data-theme="dark"] .key{background:#3a3f42;color:var(--text)}
+html[data-theme="dark"] .key.absent,html[data-theme="dark"] .wd-tile.absent{background:#686e72;border-color:#686e72;color:#fff}
+html[data-theme="dark"] .cx-grp{color:#121213}
+html[data-theme="dark"] .badge.ok,html[data-theme="dark"] .daily-status.solved{background:#244b36;color:#b9f1ca;border-color:#3a7953}
+html[data-theme="dark"] .badge.err{background:#4f2928;color:#ffc1bd;border-color:#854542}
+html[data-theme="dark"] .daily-status.unsaved{background:#4a3b1b;color:#ffdd91;border-color:#8e7134}
+html[data-theme="dark"] .cxo-row{background:#242729}
+html[data-theme="dark"] .bar{background:#3a3f42}
+html[data-theme="dark"] .blk{background:#343a3d;border-color:#555d61}
+html[data-theme="dark"] .rev{background:#244b36;color:#b9f1ca}
+html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
+@media(max-width:480px){
+  .hub{align-items:flex-start}
+  .hub .nav{display:none}
+  .game-picker{display:block;flex:1;min-width:0;min-height:44px;background:var(--card);border-color:var(--line);font-family:inherit;font-size:1rem;font-weight:600}
+  .appearance-trigger{width:44px;height:44px}
+  .appearance-menu{position:static;width:min(230px,calc(100vw - 20px));margin-top:6px;margin-left:calc(44px - min(230px,100vw - 20px));box-shadow:none}
+  html[data-theme="dark"] .appearance-menu{box-shadow:none}
+}
 </style>
 </head>
 <body>
@@ -219,6 +280,17 @@ dialog.modal::backdrop{background:rgba(0,0,0,.35)}
     <button class="tab" data-g="wordle">Parauleta</button>
     <button class="tab" data-g="contexto">Mot a mot</button>
   </nav>
+  <select id="gamePicker" class="game-picker" aria-label="Tria un joc"></select>
+  <details class="appearance">
+    <summary class="appearance-trigger" aria-label="Preferències d'aparença" title="Preferències d'aparença"><span aria-hidden="true">⚙</span></summary>
+    <div class="appearance-menu" aria-label="Preferències d'aparença">
+      <strong>Aparença</strong>
+      <button type="button" data-theme-choice="light" aria-pressed="false">Clar</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">Fosc</button>
+      <button type="button" data-theme-choice="system" aria-pressed="true">Sistema</button>
+      <span class="appearance-status" id="themeStatus" role="status" aria-live="polite"></span>
+    </div>
+  </details>
 </div>
 
 <!-- CONNEXIONS -->

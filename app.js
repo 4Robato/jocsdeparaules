@@ -178,9 +178,64 @@ function levenshtein(a,b){
 let activeGame = "pedantle";
 const hub=document.querySelector(".hub");
 const tabs=[...document.querySelectorAll(".tab")];
+const gamePicker=$("gamePicker");
+tabs.forEach(btn=>gamePicker.add(new Option(btn.textContent,btn.dataset.g)));
 const gameSlugs={pedantle:"viquipedia",connexions:"connexions",set:"set",wordle:"parauleta",contexto:"mot-a-mot"};
+const appearance=document.querySelector(".appearance");
+const themeButtons=[...document.querySelectorAll("[data-theme-choice]")];
+const themeStatus=$("themeStatus");
+const themeMeta=document.querySelector('meta[name="theme-color"]');
+const themeKey="jocs-ca-theme";
+const systemTheme=window.matchMedia("(prefers-color-scheme: dark)");
+let selectedTheme="system";
+function applyTheme(theme){
+  selectedTheme=theme;
+  const resolvedTheme=theme==="system"?(systemTheme.matches?"dark":"light"):theme;
+  document.documentElement.dataset.theme=resolvedTheme;
+  themeButtons.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.themeChoice===theme)));
+  themeMeta.content=resolvedTheme==="dark"?"#17191b":"#ffffff";
+}
+try{
+  const savedTheme=localStorage.getItem(themeKey);
+  if(savedTheme!==null&&!["light","dark","system"].includes(savedTheme)){
+    console.error("La preferència d'aparença desada no és vàlida.");
+    themeStatus.textContent="La preferència desada no és vàlida.";
+  }
+  applyTheme(savedTheme==="light"||savedTheme==="dark"?savedTheme:"system");
+}catch(error){
+  console.error("No s'ha pogut llegir la preferència d'aparença.",error);
+  themeStatus.textContent="No s'ha pogut llegir la preferència desada.";
+  applyTheme("system");
+}
+systemTheme.addEventListener("change",()=>{
+  if(selectedTheme==="system") applyTheme("system");
+});
+themeButtons.forEach(button=>button.addEventListener("click",()=>{
+  const theme=button.dataset.themeChoice;
+  if(!["light","dark","system"].includes(theme)) return;
+  applyTheme(theme);
+  try{
+    localStorage.setItem(themeKey,theme);
+    themeStatus.textContent="";
+    appearance.open=false;
+    appearance.querySelector("summary").focus();
+  }catch(error){
+    console.error("No s'ha pogut desar la preferència d'aparença.",error);
+    themeStatus.textContent="No s'ha pogut desar la preferència.";
+  }
+}));
+document.addEventListener("click",event=>{
+  if(appearance.open&&!appearance.contains(event.target)) appearance.open=false;
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&appearance.open){
+    appearance.open=false;
+    appearance.querySelector("summary").focus();
+  }
+});
 function selectGame(btn){
   activeGame = btn.dataset.g;
+  gamePicker.value=activeGame;
   hub.classList.toggle("ped-active",activeGame==="pedantle");
   hub.classList.toggle("context-active",activeGame==="contexto");
   tabs.forEach(b => b.classList.toggle("active", b === btn));
@@ -191,10 +246,16 @@ function selectGameFromHash(){
   const btn=tabs.find(tab => hash===gameSlugs[tab.dataset.g] || hash==="panel-"+gameSlugs[tab.dataset.g] || hash==="panel-"+tab.dataset.g);
   if(btn) selectGame(btn);
 }
-tabs.forEach(btn => btn.addEventListener("click", () => {
+function navigateToGame(btn){
   selectGame(btn);
   history.replaceState(history.state,"","#"+gameSlugs[activeGame]);
-}));
+}
+tabs.forEach(btn=>btn.addEventListener("click",()=>navigateToGame(btn)));
+gamePicker.addEventListener("change",()=>{
+  const btn=tabs.find(tab=>tab.dataset.g===gamePicker.value);
+  if(btn) navigateToGame(btn);
+  else console.error("El joc seleccionat no és vàlid.");
+});
 window.addEventListener("hashchange",selectGameFromHash);
 selectGameFromHash();
 
