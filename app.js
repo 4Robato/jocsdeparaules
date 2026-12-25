@@ -2023,13 +2023,14 @@ $("resetConfirm").onclick=()=>{
        !saved.selectedHints.every(([,kind])=>["syn","sim","sem"].includes(kind))||
        !count(saved.tries)||!count(saved.hits)||saved.hits>saved.tries||
        !["","won","revealed"].includes(saved.solution)||!Array.isArray(saved.hist)||
-       !saved.hist.every(item=>item&&typeof item.w==="string"&&["c","s","syn","sem"].every(key=>count(item[key])))){
+       !saved.hist.every(item=>item&&typeof item.w==="string"&&
+         (item.n===undefined||count(item.n)&&item.n>0)&&["c","s","syn","sem"].every(key=>count(item[key])))){
       throw new Error("Les dades de la partida de Viquipèdia no són vàlides.");
     }
     title=saved.title; tokens=tokenize(saved.body); pageId=saved.pageId;
     revealed=new Set(saved.revealed); hints=new Map(saved.hints);
     selectedHints.clear(); saved.selectedHints.forEach(([word,kind])=>selectedHints.set(word,kind));
-    tries=saved.tries; hits=saved.hits; hist=saved.hist; solution=saved.solution; solved=!!solution;
+    tries=saved.tries; hits=saved.hits; hist=saved.hist.map(item=>({...item,n:item.n??1})); solution=saved.solution; solved=!!solution;
     render(); $("pedSend").disabled=solved; $("pedReveal").disabled=false;
     if(pageId!==null){ $("pedShareCode").value=encodeArticleCode(pageId); $("pedCopyCode").disabled=false; }
     else $("pedShareStatus").textContent="No s'ha pogut generar el codi d'aquest article.";
@@ -2195,7 +2196,12 @@ $("resetConfirm").onclick=()=>{
     $("pedTries").textContent=tries; $("pedHits").textContent=hits;
     $("pedTitle").innerHTML=renderToks(tokenize(title),true);
     $("pedBody").innerHTML=renderToks(tokens,false);
-    const entries=hist.map((h,i)=>({h,number:hist.length-i}));
+    let nextNumber=tries;
+    const entries=hist.map(h=>{
+      const end=nextNumber, start=end-(h.n??1)+1;
+      nextNumber=start-1;
+      return {h,number:start,label:start===end?String(end):`${start}–${end}`};
+    });
     if(historySort.column==="number"){
       entries.sort((a,b)=>historySort.direction==="ascending"?a.number-b.number:b.number-a.number);
     }else{
@@ -2204,7 +2210,7 @@ $("resetConfirm").onclick=()=>{
         return (historySort.direction==="ascending"?order:-order)||a.number-b.number;
       });
     }
-    $("pedHist").innerHTML=entries.map(({h,number})=>`<tr><td>${number}</td><td>${escapeHtml(h.w)}</td><td><b>${[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0"}</b></td></tr>`).join("");
+    $("pedHist").innerHTML=entries.map(({h,label})=>`<tr><td>${label}</td><td>${escapeHtml(h.w)}</td><td><b>${[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0"}</b></td></tr>`).join("");
     const numberActive=historySort.column==="number", wordActive=historySort.column==="word";
     $("pedHistNumberHeader").setAttribute("aria-sort",numberActive?historySort.direction:"none");
     $("pedHistWordHeader").setAttribute("aria-sort",wordActive?historySort.direction:"none");
@@ -2331,25 +2337,28 @@ $("resetConfirm").onclick=()=>{
     const repeatMessage=repeated.length?`Ja ${repeated.length===1?"havies provat":"havies provat aquests mots"}: ${repeated.join(", ")}.`:"";
     if(!words.size){ $("pedInput").value=""; feedback(repeatMessage); return; }
     busy=true; $("pedSend").disabled=true;
-    tries++;
-    let totalCount=0, synonymError=false, synonymLimited=false, semanticError=false;
+    tries+=words.size;
+    let totalCount=0, hitCount=0, synonymError=false, synonymLimited=false, semanticError=false;
     const hiddenCounts=new Map(), hiddenForms=new Map();
     tokens.filter(t=>t.word&&!revealed.has(t.n)).forEach(t=>{
       hiddenCounts.set(t.n,(hiddenCounts.get(t.n)||0)+1);
       if(!hiddenForms.has(t.n)) hiddenForms.set(t.n,new Set());
       hiddenForms.get(t.n).add(t.raw.toLowerCase().normalize("NFC"));
     });
-    const missing=[], titleTokens=tokenize(title).filter(t=>t.word);
+    const missing=[], titleTokens=tokenize(title).filter(t=>t.word), entriesByWord=new Map();
     for(const [w,original] of words){
       const cnt=tokens.filter(t=>t.word&&t.n===w).length+titleTokens.filter(t=>t.n===w).length;
       totalCount+=cnt;
-      if(cnt>0){ revealed.add(w); hints.delete(w); selectedHints.delete(w); }
+      entriesByWord.set(w,{w:original,n:1,c:cnt,s:0,syn:0,sem:0});
+      if(cnt>0){ hitCount++; revealed.add(w); hints.delete(w); selectedHints.delete(w); }
       else missing.push([w,original]);
     }
-    if(totalCount>0) hits++;
+    hits+=hitCount;
     const tWords=titleTokens.filter(t=>t.n.length>1).map(t=>t.n);
     if(k===semanticNorm(title)||(tWords.length>0&&tWords.every(w=>revealed.has(w)))){ solved=true; solution="won"; revealed.add(semanticNorm(title)); }
-    const entry={w:raw,c:totalCount,s:0,syn:0,sem:0}; hist.unshift(entry);
+    const entries=[...entriesByWord.values()];
+    hist.unshift(...entries.slice().reverse());
+    const latestEntry=entries[entries.length-1];
     $("pedInput").value="";
     feedback([repeatMessage,totalCount?`Encert! ${totalCount} ${totalCount===1?"aparició":"aparicions"} al títol o a l'article.`:"Buscant paraules semblants…"].filter(Boolean).join(" · "),totalCount?"hit":"");
     render(); save();
@@ -2362,8 +2371,9 @@ $("resetConfirm").onclick=()=>{
       try{ model=getSemanticModel(); }
       catch(error){ console.error("No s'ha pogut carregar el model semàntic.",error); semanticError=true; }
       const missingWords=new Set(missing.map(([w])=>w));
-      const matchedKinds=new Map(), priority={sem:1,sim:2,syn:3};
-      const recordMatch=(hn,kind)=>{
+      const matchedKindsByWord=new Map([...words.keys()].map(w=>[w,new Map()])), priority={sem:1,sim:2,syn:3};
+      const recordMatch=(w,hn,kind)=>{
+        const matchedKinds=matchedKindsByWord.get(w);
         if(!matchedKinds.has(hn)||priority[kind]>priority[matchedKinds.get(hn)]) matchedKinds.set(hn,kind);
       };
       const setHint=(hn,kind,w,score=0)=>{
@@ -2399,19 +2409,24 @@ $("resetConfirm").onclick=()=>{
           const similar=missingWords.has(w)&&isSimilarWord(w,hn);
           // A weaker semantic match than the existing hint is not shown, so it must not be counted either.
           const semApplied=score>=0.55&&setHint(hn,"sem",shown,score);
-          if(similar){ recordMatch(hn,"sim"); setHint(hn,"sim",shown,score); }
-          else if(semApplied) recordMatch(hn,"sem");
+          if(similar){ recordMatch(w,hn,"sim"); setHint(hn,"sim",shown,score); }
+          else if(semApplied) recordMatch(w,hn,"sem");
         });
       }
       const updateFeedback=()=>{
         let simHits=0, synHits=0, semHits=0;
-        matchedKinds.forEach((kind,hn)=>{
-          const count=hiddenCounts.get(hn);
-          if(kind==="syn") synHits+=count;
-          else if(kind==="sim") simHits+=count;
-          else semHits+=count;
+        matchedKindsByWord.forEach((matchedKinds,w)=>{
+          const entry=entriesByWord.get(w);
+          let entrySimHits=0, entrySynHits=0, entrySemHits=0;
+          matchedKinds.forEach((kind,hn)=>{
+            const count=hiddenCounts.get(hn);
+            if(kind==="syn") entrySynHits+=count;
+            else if(kind==="sim") entrySimHits+=count;
+            else entrySemHits+=count;
+          });
+          entry.s=entrySimHits; entry.syn=entrySynHits; entry.sem=entrySemHits;
+          simHits+=entrySimHits; synHits+=entrySynHits; semHits+=entrySemHits;
         });
-        entry.s=simHits; entry.syn=synHits; entry.sem=semHits;
         const details=[repeatMessage,totalCount?`Encert! ${totalCount} ${totalCount===1?"aparició":"aparicions"}`:"",
           synHits?`${synHits} ${synHits===1?"possible sinònim":"possibles sinònims"}`:"",
           simHits?`${simHits} ${simHits===1?"semblant":"semblants"} en l'escriptura`:"",
@@ -2419,7 +2434,7 @@ $("resetConfirm").onclick=()=>{
           synonymLimited?"El Viccionari ha limitat les peticions de sinònims.":synonymError?"No s'han pogut consultar els sinònims.":"",
           semanticError?"No s'ha pogut carregar el model semàntic.":"",
           !totalCount&&!synHits&&!simHits&&!semHits&&!synonymError&&!semanticError?"Cap coincidència. Prova un altre mot.":""].filter(Boolean);
-        if(hist[0]===entry&&currentFeedback===feedbackSequence) feedback(details.join(" · "),totalCount?"hit":synHits||simHits||semHits?"similar":"");
+        if(hist[0]===latestEntry&&currentFeedback===feedbackSequence) feedback(details.join(" · "),totalCount?"hit":synHits||simHits||semHits?"similar":"");
         render(); save();
       };
       updateFeedback();
@@ -2429,7 +2444,7 @@ $("resetConfirm").onclick=()=>{
           if(current!==round||solved||!synonyms) return;
           hiddenCounts.forEach((count,hn)=>{
             if(!revealed.has(hn)&&synonyms.has(hn)){
-              recordMatch(hn,"syn"); setHint(hn,"syn",original.toLowerCase());
+              recordMatch(w,hn,"syn"); setHint(hn,"syn",original.toLowerCase());
             }
           });
           updateFeedback();
