@@ -240,6 +240,7 @@ function selectGame(btn){
   hub.classList.toggle("context-active",activeGame==="contexto");
   tabs.forEach(b => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + activeGame));
+  window.dispatchEvent(new Event("game-selection-changed"));
 }
 function selectGameFromHash(){
   const hash=location.hash.slice(1);
@@ -1121,6 +1122,7 @@ $("resetConfirm").onclick=()=>{
   const HEX={red:"#d93025",green:"#188038",purple:"#6a3d9a"};
   const DAILY_KEY="set_ca_daily_v1", SAVED_KEY="set_ca_round_v1";
   let dailyRounds={}, dailyStorageReady=true, board=[], sets=[], found=[], keys=new Set(), sel=[], over=false, sec=0, iv=null, ord=0, boardDay=null;
+  let elapsedMs=0, timerStartedAt=null;
   const isSet=(a,b,c)=>["color","shape","number","shading"].every(k=>(a[k]===b[k]&&b[k]===c[k])||(a[k]!==b[k]&&a[k]!==c[k]&&b[k]!==c[k]));
   const findSets=cards=>{
     const all=[];
@@ -1163,10 +1165,28 @@ $("resetConfirm").onclick=()=>{
     console.error("No s'ha pogut recuperar el progrés diari del SET.",error);
     $("setStorageStatus").textContent="No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.";
   }
-  const roundState=()=>({version:1,board,keys:[...keys],sel,sec,over});
+  const elapsedMilliseconds=()=>elapsedMs+(timerStartedAt===null?0:performance.now()-timerStartedAt);
+  const elapsedSeconds=()=>Math.floor(elapsedMilliseconds()/1000);
+  const roundState=()=>({version:1,board,keys:[...keys],sel,sec:elapsedSeconds(),over});
+  const pauseTimer=(save=true)=>{
+    if(timerStartedAt===null) return;
+    elapsedMs=elapsedMilliseconds(); timerStartedAt=null;
+    clearInterval(iv); iv=null; sec=Math.floor(elapsedMs/1000);
+    $("setTime").textContent=formatTime(sec);
+    if(save) saveCurrentRound();
+  };
+  const updateTimer=()=>{
+    const current=elapsedSeconds();
+    if(current===sec) return;
+    sec=current; $("setTime").textContent=formatTime(sec); saveCurrentRound();
+  };
+  const syncTimer=()=>{
+    if(over||activeGame!=="set"||document.hidden){ pauseTimer(); return; }
+    if(timerStartedAt===null){ timerStartedAt=performance.now(); iv=setInterval(updateTimer,250); }
+  };
   const saveRound=()=>{
     if(boardDay||board.length!==12) return true;
-    return saveProgress(SAVED_KEY,{version:1,board,keys:[...keys],sel,sec,over},"setStorageStatus");
+    return saveProgress(SAVED_KEY,roundState(),"setStorageStatus");
   };
   const saveDailyRound=()=>{
     if(!boardDay||board.length!==12) return true;
@@ -1209,7 +1229,7 @@ $("resetConfirm").onclick=()=>{
             keys.add(k); found.push({cards:[board[a],board[b],board[c]].sort((x,y)=>x.number-y.number),ord:ord++});
             found.sort((x,y)=>(Math.min(...x.cards.map(z=>z.number))*10+x.cards.reduce((s,z)=>s+z.number,0))-(Math.min(...y.cards.map(z=>z.number))*10+y.cards.reduce((s,z)=>s+z.number,0))||x.ord-y.ord);
             $("setMsg").textContent=`Set ${found.length} de ${sets.length} trobat!`;
-            if(found.length>=sets.length){ over=true; clearInterval(iv); $("setMsg").textContent=`Completat en ${formatTime(sec)}!`; }
+            if(found.length>=sets.length){ over=true; pauseTimer(false); $("setMsg").textContent=`Completat en ${formatTime(sec)}!`; }
           } else $("setMsg").textContent=keys.has(k)?"Ja trobat":"No és un SET";
           sel=[]; saveCurrentRound();
           if(over&&boardDay) markDailySolved("set",boardDay);
@@ -1226,7 +1246,8 @@ $("resetConfirm").onclick=()=>{
       :`<span style="color:var(--muted);font-size:.85rem">Cap encara.</span>`;
   };
   const init=(daily=false)=>{
-  if(board.length) saveCurrentRound();
+    if(board.length) saveCurrentRound();
+    pauseTimer(false);
     const deck=[]; COLS.forEach(c=>SHPS.forEach(s=>NUMS.forEach(n=>SHDS.forEach(sh=>deck.push({color:c,shape:s,number:n,shading:sh})))));
     const date=localDay();
     let seed=daySeed(date,0x534554);
@@ -1236,7 +1257,7 @@ $("resetConfirm").onclick=()=>{
     for(let t=0;t<250;t++){ const smp=(daily?shuffle(deck):shuf(deck)).slice(0,12), all=findSets(smp);
       if(all.length>=6){ board=smp; sets=all; generated=true; break; }
     }
-    if(!generated){ $("setMsg").textContent="No s'ha pogut generar un tauler nou. Torna-ho a provar."; return; }
+    if(!generated){ $("setMsg").textContent="No s'ha pogut generar un tauler nou. Torna-ho a provar."; syncTimer(); return; }
     boardDay=daily?date:null;
     const savedDaily=daily&&dailyRounds[date]?validateRound(dailyRounds[date]):null;
     if(savedDaily){
@@ -1245,7 +1266,7 @@ $("resetConfirm").onclick=()=>{
     showGameMode("setMode",daily?"repte diari":"aleatòria",daily?date:"");
     $("setToday").disabled=daily; $("setSaved").disabled=!daily;
     refreshDailyStatus("set");
-    found=[]; keys.clear(); sel=[]; over=false; ord=0; sec=0;
+    found=[]; keys.clear(); sel=[]; over=false; ord=0; sec=0; elapsedMs=0;
     if(savedDaily){
       keys=new Set(savedDaily.keys); sel=[...savedDaily.sel]; over=savedDaily.over; sec=savedDaily.sec; ord=savedDaily.keys.length;
       found=savedDaily.keys.map((key,index)=>({
@@ -1255,19 +1276,20 @@ $("resetConfirm").onclick=()=>{
       found.sort((a,b)=>(Math.min(...a.cards.map(card=>card.number))*10+a.cards.reduce((sum,card)=>sum+card.number,0))-
         (Math.min(...b.cards.map(card=>card.number))*10+b.cards.reduce((sum,card)=>sum+card.number,0))||a.ord-b.ord);
     }
+    elapsedMs=sec*1000;
     $("setTime").textContent=formatTime(sec);
     $("setMsg").textContent=over?`Completat en ${formatTime(sec)}!`:"Tria 3 cartes.";
     $("setStorageStatus").textContent=dailyStorageReady?"":"No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.";
-    clearInterval(iv);
-    if(!over) iv=setInterval(()=>{ sec++; $("setTime").textContent=formatTime(sec); saveCurrentRound(); },1000);
     render();
     if(daily) saveDailyRound();
     else saveRound();
+    syncTimer();
   };
   const restoreSaved=()=>{
     try{
       const saved=readSavedRound();
       if(!saved){ $("setStorageStatus").textContent="No hi ha cap partida del SET guardada."; return; }
+      pauseTimer(false);
       board=saved.board; sets=saved.sets; keys=new Set(saved.keys); sel=saved.sel;
       found=saved.keys.map((key,index)=>({
         cards:key.split("-").map(Number).map(i=>board[i]).sort((a,b)=>a.number-b.number),
@@ -1275,14 +1297,13 @@ $("resetConfirm").onclick=()=>{
       }));
       found.sort((a,b)=>(Math.min(...a.cards.map(card=>card.number))*10+a.cards.reduce((sum,card)=>sum+card.number,0))-
         (Math.min(...b.cards.map(card=>card.number))*10+b.cards.reduce((sum,card)=>sum+card.number,0))||a.ord-b.ord);
-      over=saved.over; sec=saved.sec; ord=saved.keys.length; boardDay=null;
+      over=saved.over; sec=saved.sec; elapsedMs=sec*1000; ord=saved.keys.length; boardDay=null;
       showGameMode("setMode","habitual"); $("setToday").disabled=false; $("setSaved").disabled=true;
       refreshDailyStatus("set");
       $("setTime").textContent=formatTime(sec);
       $("setMsg").textContent=over?`Completat en ${formatTime(sec)}!`:"Tria 3 cartes.";
-      clearInterval(iv);
-      if(!over) iv=setInterval(()=>{ sec++; $("setTime").textContent=formatTime(sec); },1000);
       $("setStorageStatus").textContent=""; render();
+      syncTimer();
     }catch(error){
       console.error("No s'ha pogut recuperar la partida del SET.",error);
       $("setStorageStatus").textContent="No s'ha pogut recuperar la partida guardada del SET.";
@@ -1291,7 +1312,10 @@ $("resetConfirm").onclick=()=>{
   $("setClr").onclick=()=>{ sel=[]; render(); saveCurrentRound(); };
   $("setHint").onclick=()=>{ const r=sets.find(s=>!keys.has([...s].sort((a,b)=>a-b).join("-"))); if(r){ $("setBoard").children[r[0]].classList.add("hint"); $("setMsg").textContent="Pista en taronja."; } };
   $("setNew").onclick=()=>init(); $("setToday").onclick=()=>init(true); $("setSaved").onclick=restoreSaved;
-  window.addEventListener("pagehide",saveCurrentRound);
+  window.addEventListener("game-selection-changed",syncTimer);
+  document.addEventListener("visibilitychange",syncTimer);
+  window.addEventListener("pageshow",syncTimer);
+  window.addEventListener("pagehide",()=>{ if(timerStartedAt===null) saveCurrentRound(); else pauseTimer(); });
   init(true);
   if(dailyRounds[localDay()]?.over||refreshDailyStatus("set")) restoreSaved();
 })();
@@ -2166,12 +2190,34 @@ $("resetConfirm").onclick=()=>{
     return `<span class="blk">${"■".repeat(len)}</span>`;
   }).join("");
 
+  let historySort={column:"number",direction:"descending"};
   const render=()=>{
     $("pedTries").textContent=tries; $("pedHits").textContent=hits;
     $("pedTitle").innerHTML=renderToks(tokenize(title),true);
     $("pedBody").innerHTML=renderToks(tokens,false);
-    $("pedHist").innerHTML=hist.map((h,i)=>`<tr><td>${hist.length-i}</td><td>${escapeHtml(h.w)}</td><td><b>${[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0"}</b></td></tr>`).join("");
+    const entries=hist.map((h,i)=>({h,number:hist.length-i}));
+    if(historySort.column==="number"){
+      entries.sort((a,b)=>historySort.direction==="ascending"?a.number-b.number:b.number-a.number);
+    }else{
+      entries.sort((a,b)=>{
+        const order=a.h.w.localeCompare(b.h.w,"ca",{sensitivity:"base"});
+        return (historySort.direction==="ascending"?order:-order)||a.number-b.number;
+      });
+    }
+    $("pedHist").innerHTML=entries.map(({h,number})=>`<tr><td>${number}</td><td>${escapeHtml(h.w)}</td><td><b>${[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0"}</b></td></tr>`).join("");
+    const numberActive=historySort.column==="number", wordActive=historySort.column==="word";
+    $("pedHistNumberHeader").setAttribute("aria-sort",numberActive?historySort.direction:"none");
+    $("pedHistWordHeader").setAttribute("aria-sort",wordActive?historySort.direction:"none");
+    $("pedHistNumberSort").querySelector(".ped-sort-arrow").textContent=numberActive?(historySort.direction==="ascending"?"▲":"▼"):"";
+    $("pedHistWordSort").querySelector(".ped-sort-arrow").textContent=wordActive?(historySort.direction==="ascending"?"▲":"▼"):"";
   };
+  const sortHistory=column=>{
+    if(historySort.column===column) historySort.direction=historySort.direction==="ascending"?"descending":"ascending";
+    else historySort={column,direction:column==="number"?"descending":"ascending"};
+    render();
+  };
+  $("pedHistNumberSort").onclick=()=>sortHistory("number");
+  $("pedHistWordSort").onclick=()=>sortHistory("word");
   const renderSolution=()=>{
     const result=solution==="won"
       ?`<small style="color:var(--ok)">— Trobat en ${tries} ${tries===1?"intent":"intents"}!</small>`
@@ -2436,7 +2482,13 @@ $("resetConfirm").onclick=()=>{
     if(restoreInputFocusOnHintClose) setTimeout(()=>$("pedInput").focus(),0);
     restoreInputFocusOnHintClose=false;
   };
-  $("pedReveal").onclick=()=>{ if(solved)return; solved=true; solution="revealed"; $("pedSend").disabled=true; feedback("Solució descoberta."); render(); renderSolution(); save(); showArticleSource(title); showArticleImage(round,title); };
+  $("pedReveal").onclick=()=>{ if(!solved) $("pedRevealDialog").showModal(); };
+  $("pedRevealCancel").onclick=()=>$("pedRevealDialog").close();
+  $("pedRevealConfirm").onclick=()=>{
+    $("pedRevealDialog").close();
+    if(solved)return;
+    solved=true; solution="revealed"; $("pedSend").disabled=true; feedback("Solució descoberta."); render(); renderSolution(); save(); showArticleSource(title); showArticleImage(round,title);
+  };
   $("pedCopyCode").onclick=async()=>{
     const code=$("pedShareCode").value, current=round;
     try{

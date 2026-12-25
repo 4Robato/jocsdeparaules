@@ -193,6 +193,9 @@ button.blk:focus-visible{outline:2px solid #121213;outline-offset:3px}
 .rev{background:#e6f4ea;color:#0f5132;border-radius:4px;padding:0 3px;font-weight:700}
 .ped-table{width:100%;border-collapse:collapse;font-size:.82rem}
 .ped-table th,.ped-table td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+.ped-sort-button{display:inline-flex;align-items:center;gap:4px;border:0;padding:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.ped-sort-button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ped-sort-arrow{font-size:.75em}
 .ped-feedback{width:100%;min-height:1.4em;font-size:.9rem;font-weight:700;color:var(--muted)}
 .ped-feedback:empty{display:none}
 .ped-feedback.follow{position:sticky;top:var(--ped-entry-height,49px);z-index:99;background:var(--bg)}
@@ -243,6 +246,8 @@ html[data-theme="dark"] .set-row{background:#292d30;border-color:var(--line)}
 html[data-theme="dark"] .wd-tile{border-color:#555b5f}
 html[data-theme="dark"] .key{background:#3a3f42;color:var(--text)}
 html[data-theme="dark"] .key.absent,html[data-theme="dark"] .wd-tile.absent{background:#686e72;border-color:#686e72;color:#fff}
+html[data-theme="dark"] .wd-tile.present,html[data-theme="dark"] .key.present{background:#c9b458;border-color:#c9b458;color:#fff}
+html[data-theme="dark"] .wd-tile.correct,html[data-theme="dark"] .key.correct{background:#6aaa64;border-color:#6aaa64;color:#fff}
 html[data-theme="dark"] .cx-grp{color:#121213}
 html[data-theme="dark"] .badge.ok,html[data-theme="dark"] .daily-status.solved{background:#244b36;color:#b9f1ca;border-color:#3a7953}
 html[data-theme="dark"] .badge.err{background:#4f2928;color:#ffc1bd;border-color:#854542}
@@ -250,6 +255,9 @@ html[data-theme="dark"] .daily-status.unsaved{background:#4a3b1b;color:#ffdd91;b
 html[data-theme="dark"] .cxo-row{background:#242729}
 html[data-theme="dark"] .bar{background:#3a3f42}
 html[data-theme="dark"] .blk{background:#343a3d;border-color:#555d61}
+html[data-theme="dark"] .blk.sim{background:#fff3cd;border-color:#e0b95e}
+html[data-theme="dark"] .blk.syn{background:#e8dcfa;border-color:#8c61b4}
+html[data-theme="dark"] .blk.sem{background:#d9ecfa;border-color:#568eb5}
 html[data-theme="dark"] .rev{background:#244b36;color:#b9f1ca}
 html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 @media(max-width:480px){
@@ -493,7 +501,14 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
   </details>
   <div class="box">
     <strong style="font-size:.85rem">Historial d'intents</strong>
-    <table class="ped-table"><thead><tr><th>#</th><th>Mot</th><th>Resultat</th></tr></thead><tbody id="pedHist"></tbody></table>
+    <table class="ped-table">
+      <thead><tr>
+        <th id="pedHistNumberHeader" scope="col" aria-sort="descending"><button type="button" class="ped-sort-button" id="pedHistNumberSort" aria-label="Ordena per número d'intent"># <span class="ped-sort-arrow" aria-hidden="true">▼</span></button></th>
+        <th id="pedHistWordHeader" scope="col" aria-sort="none"><button type="button" class="ped-sort-button" id="pedHistWordSort" aria-label="Ordena per mot">Mot <span class="ped-sort-arrow" aria-hidden="true"></span></button></th>
+        <th scope="col">Resultat</th>
+      </tr></thead>
+      <tbody id="pedHist"></tbody>
+    </table>
   </div>
 </div></section>
 
@@ -501,6 +516,15 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
   <h2 id="pedHintTitle">Pistes del mot</h2>
   <ul id="pedHintList"></ul>
   <button class="btn" id="pedHintClose">Tanca</button>
+</dialog>
+
+<dialog id="pedRevealDialog" class="modal" aria-labelledby="pedRevealTitle" aria-describedby="pedRevealDescription">
+  <h2 id="pedRevealTitle">Vols mostrar la solució?</h2>
+  <p id="pedRevealDescription">La partida es marcarà com a descoberta.</p>
+  <div class="modal-acts">
+    <button class="btn" id="pedRevealCancel" autofocus>Continua jugant</button>
+    <button class="btn pri" id="pedRevealConfirm">Mostra la solució</button>
+  </div>
 </dialog>
 
 <dialog id="resetDialog" class="modal" aria-labelledby="resetTitle" aria-describedby="resetDescription">
