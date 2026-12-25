@@ -2161,7 +2161,7 @@ $("resetConfirm").onclick=()=>{
         const stars=["syn","sim","sem"].filter(other=>other!==kind&&options[other]).map(other=>`<button type="button" class="hint-star ${other}" data-word="${escapeHtml(t.n)}" data-kind="${other}" aria-label="Mostra la pista: ${hintLabels[other]}">*</button>`).join("");
         return `<span class="hint-group ${kind}"><button type="button" class="blk ${kind} has-extra" data-word="${escapeHtml(t.n)}" aria-label="Mostra totes les pistes d'aquest mot ocult">${"■".repeat(len)}</button><span class="hint-tag"><span aria-hidden="true">${tag}</span><span class="hint-stars">${stars}</span></span></span>`;
       }
-      return `<span class="blk ${kind}" data-tag="${tag}" title="${label}">${"■".repeat(len)}</span>`;
+      return `<button type="button" class="blk ${kind}" data-word="${escapeHtml(t.n)}" data-tag="${tag}" title="${label}" aria-label="Mostra la pista: ${label}">${"■".repeat(len)}</button>`;
     }
     return `<span class="blk">${"■".repeat(len)}</span>`;
   }).join("");
