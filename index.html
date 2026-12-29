@@ -213,6 +213,32 @@ button.blk:focus-visible{outline:2px solid #121213;outline-offset:3px}
 .ped-exclusions{display:flex;flex-wrap:wrap;gap:8px 14px;padding:8px 0}
 .ped-exclusions label{display:flex;align-items:center;gap:4px}
 
+.info-btn{display:inline-flex;align-items:center;justify-content:center;width:1.35rem;height:1.35rem;margin-left:8px;padding:0;border:1.5px solid var(--muted);border-radius:50%;background:transparent;color:var(--muted);font:italic 700 .8rem/1 Georgia,serif;vertical-align:middle;cursor:pointer;letter-spacing:0}
+.info-btn:hover,.info-btn:focus-visible{color:var(--text);border-color:var(--text)}
+#infoDialog h2{margin:0 0 12px;font-size:1.15rem}
+.info-steps{display:flex;align-items:flex-start;justify-content:center;gap:4px;margin:6px 0 14px}
+.info-step{flex:1;font-size:.78rem;font-weight:700;line-height:1.2}
+.info-step i{display:block;font-style:normal;font-size:1.8rem;margin-bottom:4px}
+.info-arrow{align-self:center;color:var(--muted);font-size:1.2rem}
+.info-row{display:flex;align-items:center;gap:10px;margin:8px 0;text-align:left;font-size:.88rem}
+.info-row>i{font-style:normal;font-size:1.3rem;flex:none;width:1.8rem;text-align:center}
+.info-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}
+.info-chip{padding:3px 8px;border-radius:6px;font-size:.78rem;font-weight:700;color:#121213}
+.info-chip.syn{background:#e8dcfa}.info-chip.sim{background:#fff3cd}.info-chip.sem{background:#d9ecfa}
+.info-tiles{display:flex;justify-content:center;gap:4px;margin:8px 0}
+.info-tile{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:#fff;font-weight:800}
+.info-tile.c{background:#6aaa64}.info-tile.p{background:#c9b458}.info-tile.a{background:#787c7e}
+.info-groups{display:grid;gap:5px;margin:8px auto;max-width:240px}
+.info-groups div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:6px}
+.info-groups span{height:16px;border-radius:3px;background:rgba(255,255,255,.65)}
+.info-cards{display:flex;justify-content:center;gap:8px;margin:8px 0}
+.info-card{width:54px;height:70px;border:1.5px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;line-height:1}
+.info-bars{display:grid;gap:5px;margin:8px 0}
+.info-bar{display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:700;text-align:left}
+.info-bar b{flex:none;width:3.6rem}
+.info-bar span{display:block;height:12px;border-radius:6px}
+.info-note{margin:8px 0 0;font-size:.82rem;color:var(--muted)}
+
 /* Modal i sacseig */
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px;z-index:300}
 .modal-bg.show{display:flex}
@@ -311,7 +337,7 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 <!-- CONNEXIONS -->
 <section id="panel-connexions" class="panel"><div class="wrap">
   <div class="hdr">
-    <div><h1>Connexions</h1><p>Agrupa 4 mots per categoria</p></div>
+    <div><h1>Connexions<button type="button" class="info-btn" data-info="connexions" aria-label="Com es juga: Connexions" title="Com es juga">i</button></h1><p>Agrupa 4 mots per categoria</p></div>
     <span id="cxBadge" class="badge"></span>
     <div class="row-act">
       <select id="cxSel" aria-label="Tria una partida de Connexions" style="flex:1"></select>
@@ -337,7 +363,7 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 <!-- SET -->
 <section id="panel-set" class="panel"><div class="wrap">
   <div class="hdr">
-    <div class="daily-title"><div class="daily-heading"><h1>SET</h1><span id="setDailyStatus" class="daily-status" role="status"></span></div><p>Troba tots els sets del tauler</p></div>
+    <div class="daily-title"><div class="daily-heading"><h1>SET<button type="button" class="info-btn" data-info="set" aria-label="Com es juga: SET" title="Com es juga">i</button></h1><span id="setDailyStatus" class="daily-status" role="status"></span></div><p>Troba tots els sets del tauler</p></div>
     <div class="row-act">
       <button class="btn pri" id="setNew">Nou repte</button>
       <button class="btn" id="setToday">Repte diari</button>
@@ -370,7 +396,7 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 <!-- WORDLE -->
 <section id="panel-wordle" class="panel"><div class="wrap">
   <div class="hdr">
-    <div class="daily-title"><div class="daily-heading"><h1>Parauleta</h1><span id="wdDailyStatus" class="daily-status" role="status"></span></div><p id="wdSub">5 lletres · 6 intents</p></div>
+    <div class="daily-title"><div class="daily-heading"><h1>Parauleta<button type="button" class="info-btn" data-info="parauleta" aria-label="Com es juga: Parauleta" title="Com es juga">i</button></h1><span id="wdDailyStatus" class="daily-status" role="status"></span></div><p id="wdSub">5 lletres · 6 intents</p></div>
     <span id="wdBadge" class="badge"></span>
     <div class="row-act">
       <button class="btn pri" id="wdWiki">Mot del Viccionari</button>
@@ -394,7 +420,7 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 <!-- TROBA EL MOT -->
 <section id="panel-contexto" class="panel"><div class="wrap">
   <div class="hdr">
-    <div class="daily-title"><div class="daily-heading"><h1>Mot a mot</h1><span id="cxoDailyStatus" class="daily-status" role="status"></span></div><p>Troba el mot secret: com més baixa sigui la posició, més relacionat està el mot amb la solució.</p></div>
+    <div class="daily-title"><div class="daily-heading"><h1>Mot a mot<button type="button" class="info-btn" data-info="motamot" aria-label="Com es juga: Mot a mot" title="Com es juga">i</button></h1><span id="cxoDailyStatus" class="daily-status" role="status"></span></div><p>Troba el mot secret: com més baixa sigui la posició, més relacionat està el mot amb la solució.</p></div>
     <div class="row-act">
       <button class="btn pri" id="cxoRand">Aleatòria</button>
       <button class="btn" id="cxoToday">Repte diari</button>
@@ -429,7 +455,7 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 <!-- VIQUIPÈDIA -->
 <section id="panel-pedantle" class="panel active"><div class="wrap">
   <div class="hdr ped-header">
-    <div class="daily-title"><div class="daily-heading"><h1>Viquipèdia</h1><span id="pedDailyStatus" class="daily-status" role="status"></span></div><p>Descobreix l'article, paraula a paraula</p></div>
+    <div class="daily-title"><div class="daily-heading"><h1>Viquipèdia<button type="button" class="info-btn" data-info="viquipedia" aria-label="Com es juga: Viquipèdia" title="Com es juga">i</button></h1><span id="pedDailyStatus" class="daily-status" role="status"></span></div><p>Descobreix l'article, paraula a paraula</p></div>
     <div class="row-act ped-actions">
       <button class="btn pri" id="pedNew">Nou article</button>
       <button class="btn" id="pedToday">Repte diari</button>
@@ -589,6 +615,55 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
   };
   retry.addEventListener("click",()=>location.reload());
   load();
+})();
+</script>
+
+<dialog id="infoDialog" class="modal" aria-labelledby="infoTitle">
+  <h2 id="infoTitle"></h2>
+  <div id="infoBody"></div>
+  <button class="btn" id="infoClose" type="button" style="margin-top:14px">Entesos</button>
+</dialog>
+<script>
+(() => {
+  const steps=list=>`<div class="info-steps">${list.map(([i,t])=>`<div class="info-step"><i>${i}</i>${t}</div>`).join('<span class="info-arrow">›</span>')}</div>`;
+  const rows=list=>list.map(([i,t])=>`<div class="info-row"><i>${i}</i><span>${t}</span></div>`).join("");
+  const INFO={
+    viquipedia:{title:"Viquipèdia",html:
+      steps([["⌨️","Escriu mots"],["🔍","Surten al text"],["🏆","Troba el títol"]])+
+      `<div class="info-chips"><span class="info-chip syn">Sinònim</span><span class="info-chip sim">S'escriu semblant</span><span class="info-chip sem">Relació de sentit</span></div>`+
+      rows([["*","Hi ha més pistes d'altres colors"],["=","L'altra pista és igual que la mostrada"],["👆","Toca el missatge per saltar a cada posició"],["📜","Toca un mot de l'historial per marcar-lo"]])},
+    connexions:{title:"Connexions",html:
+      steps([["👆","Tria 4 mots"],["🧩","Mateixa categoria"],["✅","Envia"]])+
+      `<div class="info-groups"><div style="background:#e0b95e"><span></span><span></span><span></span><span></span></div><div style="background:#6aaa64"><span></span><span></span><span></span><span></span></div><div style="background:#568eb5"><span></span><span></span><span></span><span></span></div><div style="background:#8c61b4"><span></span><span></span><span></span><span></span></div></div>`+
+      rows([["4️⃣","4 grups de 4 mots"],["🔀","Barreja per veure-ho des d'un altre angle"]])},
+    set:{title:"SET",html:
+      `<div class="info-cards"><div class="info-card" style="color:#d93025">●</div><div class="info-card" style="color:#188038">●●</div><div class="info-card" style="color:#6a3d9a">●●●</div></div>`+
+      `<div class="info-chips"><span class="info-chip sim">Set ✔</span></div>`+
+      rows([["🎨","Color"],["🔷","Forma"],["🔢","Nombre"],["▥","Farciment"]])+
+      `<p class="info-note">En cada propietat, les 3 cartes són <b>totes iguals</b> o <b>totes diferents</b>.</p>`+
+      rows([["🔎","Troba tots els sets del tauler (12 cartes)"]])},
+    parauleta:{title:"Parauleta",html:
+      `<div class="info-tiles"><span class="info-tile c">C</span><span class="info-tile p">A</span><span class="info-tile a">R</span><span class="info-tile a">T</span><span class="info-tile a">A</span></div>`+
+      rows([["🟩","La lletra és al lloc correcte"],["🟨","És a la paraula, però en un altre lloc"],["⬜","No hi és"],["6️⃣","Tens 6 intents per trobar el mot de 5 lletres"]])},
+    motamot:{title:"Mot a mot",html:
+      steps([["⌨️","Prova mots"],["📉","El número baixa"],["🎯","Arriba a 1"]])+
+      `<div class="info-bars"><div class="info-bar"><b style="color:#188038">Encert</b><span style="width:100%;background:#188038"></span></div><div class="info-bar"><b style="color:#2e7d4c">Calent</b><span style="width:75%;background:#2e7d4c"></span></div><div class="info-bar"><b style="color:#b06000">Tèbia</b><span style="width:45%;background:#b06000"></span></div><div class="info-bar"><b style="color:#666">Fred</b><span style="width:15%;background:#666"></span></div></div>`+
+      rows([["🔢","Com més baix el número, més a prop del mot secret"],["💡","Pista: una frase de la Viquipèdia"]])}
+  };
+  const dlg=document.getElementById("infoDialog");
+  document.addEventListener("click",e=>{
+    const btn=e.target.closest&&e.target.closest(".info-btn");
+    if(!btn) return;
+    const info=INFO[btn.dataset.info]; if(!info) return;
+    document.getElementById("infoTitle").textContent=info.title;
+    document.getElementById("infoBody").innerHTML=info.html;
+    if(!dlg.open) dlg.showModal();
+  });
+  document.getElementById("infoClose").addEventListener("click",()=>dlg.close());
+  dlg.addEventListener("click",e=>{
+    const r=dlg.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) dlg.close();
+  });
 })();
 </script>
 </body>
