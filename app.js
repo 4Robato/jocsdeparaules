@@ -2031,7 +2031,7 @@ $("resetConfirm").onclick=()=>{
     revealed=new Set(saved.revealed); hints=new Map(saved.hints);
     selectedHints.clear(); saved.selectedHints.forEach(([word,kind])=>selectedHints.set(word,kind));
     tries=saved.tries; hits=saved.hits; hist=saved.hist.map(item=>({...item,n:item.n??1})); solution=saved.solution; solved=!!solution;
-    render(); $("pedSend").disabled=solved; $("pedReveal").disabled=false;
+    render(); $("pedSend").disabled=solved; $("pedReveal").disabled=solved;
     if(pageId!==null){ $("pedShareCode").value=encodeArticleCode(pageId); $("pedCopyCode").disabled=false; }
     else $("pedShareStatus").textContent="No s'ha pogut generar el codi d'aquest article.";
     if(solved){
@@ -2172,10 +2172,25 @@ $("resetConfirm").onclick=()=>{
     return false;
   };
 
+  let flashSet=new Set(), lastMarks=new Set(), flashTimer=null, flashIdx=0, flashSource="";
+  const FLASH_MS=6000;
+  const flashTouch=()=>{
+    clearTimeout(flashTimer);
+    if(flashSet.size) flashTimer=setTimeout(()=>{ flashSet=new Set(); flashSource=""; render(); },FLASH_MS);
+  };
+  const flashClear=()=>{ clearTimeout(flashTimer); flashSet=new Set(); lastMarks=new Set(); flashIdx=0; flashSource=""; };
+  const flashAdd=n=>{ if(!n) return; lastMarks.add(n); if(flashSource!=="guess") flashSet=new Set(); flashSource="guess"; flashSet.add(n); flashTouch(); };
+  const scrollToFlash=()=>{
+    const els=Array.from(document.querySelectorAll("#pedTitle .flash, #pedBody .flash"));
+    if(!els.length) return;
+    els[flashIdx%els.length].scrollIntoView({block:"center",behavior:"smooth"});
+    flashIdx=(flashIdx+1)%els.length;
+  };
   const hintLabels={syn:"Possible sinònim",sim:"Semblança en l'escriptura",sem:"Possible relació semàntica"};
   const renderToks=(arr,isTitle=false)=>arr.map(t=>{
     if(!t.word) return escapeHtml(t.raw);
-    if(solved||revealed.has(t.n)) return `<span class="rev">${escapeHtml(t.raw)}</span>`;
+    const fl=flashSet.has(t.n)?" flash":"";
+    if(solved||revealed.has(t.n)) return `<span class="rev${fl}" data-n="${escapeHtml(t.n)}">${escapeHtml(t.raw)}</span>`;
     const options=hints.get(t.n), selected=selectedHints.get(t.n);
     const kind=options&&(options[selected]?selected:options.syn?"syn":options.sim?"sim":"sem"), h=options?.[kind];
     const len=Math.min(8,Math.max(2,t.raw.length));
@@ -2183,10 +2198,10 @@ $("resetConfirm").onclick=()=>{
       const multiple=Object.keys(options).length>1, tag=escapeHtml(h.label);
       const label=hintLabels[kind];
       if(multiple){
-        const stars=["syn","sim","sem"].filter(other=>other!==kind&&options[other]).map(other=>`<button type="button" class="hint-star ${other}" data-word="${escapeHtml(t.n)}" data-kind="${other}" aria-label="Mostra la pista: ${hintLabels[other]}">*</button>`).join("");
-        return `<span class="hint-group ${kind}"><button type="button" class="blk ${kind} has-extra" data-word="${escapeHtml(t.n)}" aria-label="Mostra totes les pistes d'aquest mot ocult">${"■".repeat(len)}</button><span class="hint-tag"><span aria-hidden="true">${tag}</span><span class="hint-stars">${stars}</span></span></span>`;
+        const stars=["syn","sim","sem"].filter(other=>other!==kind&&options[other]).map(other=>{ const same=options[other].label===options[kind].label; return `<button type="button" class="hint-star ${other}${same?" same":""}" data-word="${escapeHtml(t.n)}" data-kind="${other}" aria-label="Mostra la pista: ${hintLabels[other]}${same?" (igual que la mostrada)":""}">${same?"=":"*"}</button>`; }).join("");
+        return `<span class="hint-group ${kind}"><button type="button" class="blk ${kind}${fl} has-extra" data-word="${escapeHtml(t.n)}" aria-label="Mostra totes les pistes d'aquest mot ocult">${"■".repeat(len)}</button><span class="hint-tag"><span aria-hidden="true">${tag}</span><span class="hint-stars">${stars}</span></span></span>`;
       }
-      return `<button type="button" class="blk ${kind}" data-word="${escapeHtml(t.n)}" data-tag="${tag}" title="${label}" aria-label="Mostra la pista: ${label}">${"■".repeat(len)}</button>`;
+      return `<button type="button" class="blk ${kind}${fl}" data-word="${escapeHtml(t.n)}" data-tag="${tag}" title="${label}" aria-label="Mostra la pista: ${label}">${"■".repeat(len)}</button>`;
     }
     return `<span class="blk">${"■".repeat(len)}</span>`;
   }).join("");
@@ -2194,6 +2209,7 @@ $("resetConfirm").onclick=()=>{
   let historySort={column:"number",direction:"descending"};
   const render=()=>{
     $("pedTries").textContent=tries; $("pedHits").textContent=hits;
+    if(solved) $("pedReveal").disabled=true;
     $("pedTitle").innerHTML=renderToks(tokenize(title),true);
     $("pedBody").innerHTML=renderToks(tokens,false);
     let nextNumber=tries;
@@ -2210,7 +2226,7 @@ $("resetConfirm").onclick=()=>{
         return (historySort.direction==="ascending"?order:-order)||a.number-b.number;
       });
     }
-    $("pedHist").innerHTML=entries.map(({h,label})=>`<tr><td>${label}</td><td>${escapeHtml(h.w)}</td><td><b>${[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0"}</b></td></tr>`).join("");
+    $("pedHist").innerHTML=entries.map(({h,label})=>`<tr data-w="${escapeHtml(h.w)}" tabindex="0" title="Marca aquest mot al text"><td>${label}</td><td>${escapeHtml(h.w)}</td><td><b>${[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0"}</b></td></tr>`).join("");
     const numberActive=historySort.column==="number", wordActive=historySort.column==="word";
     $("pedHistNumberHeader").setAttribute("aria-sort",numberActive?historySort.direction:"none");
     $("pedHistWordHeader").setAttribute("aria-sort",wordActive?historySort.direction:"none");
@@ -2272,7 +2288,7 @@ $("resetConfirm").onclick=()=>{
 
   function resetRound(){
     ++round;
-    title=""; tokens=[]; pageId=null; solution=""; busy=false; solved=false; tries=0; hits=0; hist=[]; revealed=new Set(); hints.clear(); selectedHints.clear();
+    title=""; tokens=[]; pageId=null; solution=""; busy=false; solved=false; tries=0; hits=0; hist=[]; revealed=new Set(); hints.clear(); selectedHints.clear(); flashClear();
     $("pedSend").disabled=true; $("pedReveal").disabled=true; $("pedInput").value=""; feedback("");
     $("pedShareCode").value=""; $("pedCopyCode").disabled=true; $("pedShareStatus").textContent="";
     $("pedTries").textContent="0"; $("pedHits").textContent="0";
@@ -2336,6 +2352,7 @@ $("resetConfirm").onclick=()=>{
     }
     const repeatMessage=repeated.length?`Ja ${repeated.length===1?"havies provat":"havies provat aquests mots"}: ${repeated.join(", ")}.`:"";
     if(!words.size){ $("pedInput").value=""; feedback(repeatMessage); return; }
+    flashClear();
     busy=true; $("pedSend").disabled=true;
     tries+=words.size;
     let totalCount=0, hitCount=0, synonymError=false, synonymLimited=false, semanticError=false;
@@ -2350,7 +2367,7 @@ $("resetConfirm").onclick=()=>{
       const cnt=tokens.filter(t=>t.word&&t.n===w).length+titleTokens.filter(t=>t.n===w).length;
       totalCount+=cnt;
       entriesByWord.set(w,{w:original,n:1,c:cnt,s:0,syn:0,sem:0});
-      if(cnt>0){ hitCount++; revealed.add(w); hints.delete(w); selectedHints.delete(w); }
+      if(cnt>0){ hitCount++; flashAdd(w); revealed.add(w); hints.delete(w); selectedHints.delete(w); }
       else missing.push([w,original]);
     }
     hits+=hitCount;
@@ -2375,6 +2392,7 @@ $("resetConfirm").onclick=()=>{
       const recordMatch=(w,hn,kind)=>{
         const matchedKinds=matchedKindsByWord.get(w);
         if(!matchedKinds.has(hn)||priority[kind]>priority[matchedKinds.get(hn)]) matchedKinds.set(hn,kind);
+        flashAdd(hn);
       };
       const setHint=(hn,kind,w,score=0)=>{
         const options=hints.get(hn)||{}, previous=options[kind];
@@ -2462,6 +2480,40 @@ $("resetConfirm").onclick=()=>{
   }
 
   $("pedEntry").onsubmit=e=>{ e.preventDefault(); guess(); };
+  const keepKeyboard=(el,handler)=>{
+    let hadFocus=false;
+    el.addEventListener("mousedown",e=>e.preventDefault());
+    el.addEventListener("pointerdown",()=>{ hadFocus=document.activeElement===$("pedInput"); },true);
+    el.addEventListener("click",e=>{
+      handler(e);
+      if(hadFocus&&document.activeElement!==$("pedInput")) $("pedInput").focus({preventScroll:true});
+      hadFocus=false;
+    });
+  };
+  keepKeyboard(feedbackEl,()=>{
+    if(!lastMarks.size) return;
+    if(flashSource!=="guess"||!flashSet.size){ flashSet=new Set(lastMarks); flashSource="guess"; flashIdx=0; render(); }
+    flashTouch();
+    scrollToFlash();
+  });
+  keepKeyboard($("pedHist"),event=>{
+    const row=event.target.closest("tr[data-w]");
+    if(!row) return;
+    const marks=new Set();
+    for(const w of row.dataset.w.split(/\s+/).map(semanticNorm).filter(Boolean)){
+      if(revealed.has(w)) marks.add(w);
+      hints.forEach((options,hn)=>{
+        if(!revealed.has(hn)&&Object.values(options).some(o=>semanticNorm(String(o.label).replace(/^~/,""))===w)) marks.add(hn);
+      });
+    }
+    if(!marks.size) return;
+    flashSet=marks; flashSource="history"; flashIdx=0;
+    render(); flashTouch();
+    scrollToFlash();
+  });
+  $("pedHist").addEventListener("keydown",e=>{
+    if(e.key==="Enter"||e.key===" "){ const row=e.target.closest("tr[data-w]"); if(row){ e.preventDefault(); row.click(); } }
+  });
   let inputFocusedBeforeHintClick=false, restoreInputFocusOnHintClose=false;
   document.addEventListener("pointerdown",event=>{
     inputFocusedBeforeHintClick=event.target instanceof Element&&

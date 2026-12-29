@@ -182,7 +182,8 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .sim .hint-tag{background:#5c4a14}.syn .hint-tag{background:#634080}.sem .hint-tag{background:#285e80}
 .hint-star,.hint-word{font-weight:700;border-radius:3px;padding:1px 3px}
 button.hint-star{border:0;font:inherit;cursor:pointer;pointer-events:auto}
-button.hint-star:focus-visible{outline:2px solid #121213;outline-offset:2px}
+button.hint-star.same{position:relative;top:-.25em;font-size:.8em}
+.hint-star:focus-visible{outline:2px solid #121213;outline-offset:2px}
 .hint-star.sim,.hint-word.sim{color:#5c4a14;background:#fff3cd}
 .hint-star.syn,.hint-word.syn{color:#634080;background:#e8dcfa}
 .hint-star.sem,.hint-word.sem{color:#285e80;background:#d9ecfa}
@@ -199,6 +200,12 @@ button.blk:focus-visible{outline:2px solid #121213;outline-offset:3px}
 .ped-feedback{width:100%;min-height:1.4em;font-size:.9rem;font-weight:700;color:var(--muted)}
 .ped-feedback:empty{display:none}
 .ped-feedback.follow{position:sticky;top:var(--ped-entry-height,49px);z-index:99;background:var(--bg)}
+.ped-feedback{cursor:pointer}
+.flash{outline:3px solid #ff9800;outline-offset:1px;border-radius:3px;animation:pedFlash 1s ease-in-out 3}
+@keyframes pedFlash{50%{box-shadow:0 0 0 5px rgba(255,152,0,.55)}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+#pedHist tr[data-w]{cursor:pointer}
+#pedHist tr[data-w]:hover,#pedHist tr[data-w]:focus-visible{background:rgba(255,193,7,.18)}
 .ped-feedback.hit{color:var(--ok)}
 .ped-feedback.similar{color:var(--warn)}
 .ped-filters{width:100%;font-size:.82rem;color:var(--muted)}
