@@ -178,11 +178,11 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .blk.has-extra::after{content:none}
 .hint-group{position:relative}
 .hint-tag{position:absolute;left:50%;top:calc(-1.05em - 1px);transform:translateX(-50%);color:#fff;font-size:.62rem;font-weight:700;line-height:1;padding:2px 4px;border-radius:3px;white-space:nowrap;pointer-events:none}
-.hint-stars{position:absolute;left:100%;top:0;display:flex;gap:2px;margin-left:2px}
+.hint-stars{position:absolute;left:100%;top:0;bottom:0;display:flex;align-items:stretch;gap:2px;margin-left:2px;line-height:1}
 .sim .hint-tag{background:#5c4a14}.syn .hint-tag{background:#634080}.sem .hint-tag{background:#285e80}
-.hint-star,.hint-word{font-weight:700;border-radius:3px;padding:1px 3px}
-button.hint-star{border:0;font:inherit;cursor:pointer;pointer-events:auto}
-button.hint-star.same{position:relative;top:-.25em;font-size:.8em}
+.hint-star,.hint-word{font-weight:700;border-radius:3px;padding:1px 3px;box-sizing:border-box}
+.hint-stars button.hint-star{display:inline-flex;align-items:center;justify-content:center;border:0;font:inherit;line-height:1;padding:0 3px;margin:0;align-self:stretch;cursor:pointer;pointer-events:auto}
+.hint-stars button.hint-star.same{font-size:inherit;align-items:flex-start;padding:0 3px 2px;line-height:.55;transform:translateY(-1px)}
 .hint-star:focus-visible{outline:2px solid #121213;outline-offset:2px}
 .hint-star.sim,.hint-word.sim{color:#5c4a14;background:#fff3cd}
 .hint-star.syn,.hint-word.syn{color:#634080;background:#e8dcfa}
