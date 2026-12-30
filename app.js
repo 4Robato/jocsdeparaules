@@ -1875,13 +1875,19 @@ $("resetConfirm").onclick=()=>{
     if(dailyDay&&dailyResult==="won") markDailySolved("contexto",dailyDay);
   }
 
-  $("cxoReveal").onclick=()=>{
+  const revealSecret=()=>{
     if(!secret||solved) return;
     solved=true; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoForms").innerHTML="";
     dailyResult="revealed";
     setHint(`El mot secret era <b style="color:var(--err)">${escapeHtml(secret)}</b>.`,true,true);
     saveRoundProgress();
   };
+  $("cxoReveal").onclick=()=>{
+    if(!secret||solved) return;
+    $("cxoRevealDialog").showModal();
+  };
+  $("cxoRevealCancel").onclick=()=>$("cxoRevealDialog").close();
+  $("cxoRevealConfirm").onclick=()=>{ $("cxoRevealDialog").close(); revealSecret(); };
   $("cxoClueBtn").onclick=async()=>{
     const current=round, word=secret, target=secretNorm;
     $("cxoClueBtn").disabled=true; $("cxoClue").style.display="block"; $("cxoClue").textContent="Buscant una pista a la Viquipèdia…";
