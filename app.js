@@ -1759,7 +1759,7 @@ $("resetConfirm").onclick=()=>{
   }
   const readDailyProgress=date=>readProgress(dailyProgressKey(date));
   function saveRoundProgress(){
-    const state={version:1,word:secret,guesses:guesses.map(guess=>guess.label),solution:dailyResult};
+    const state={version:1,word:secret,guesses:guesses.map(guess=>guess.label),hints:guesses.filter(guess=>guess.hint).map(guess=>guess.label),solution:dailyResult};
     const key=dailyDay?dailyProgressKey(dailyDay):savedProgressKey;
     try{
       localStorage.setItem(key,JSON.stringify(state));
@@ -1782,9 +1782,10 @@ $("resetConfirm").onclick=()=>{
       const col=g.rank===1?"#188038":g.rank!==null&&g.rank<=1000?"#2e7d4c":g.rank!==null&&g.rank<=5000?"#b06000":"#666";
       const lbl=g.rank===null?"DESCONEGUT":g.rank===1?"ENCERT":g.rank<=1000?"CALENT":g.rank<=5000?"TÈBI":"FRED";
       const pct=g.rank===null?0:100*(1-Math.sqrt((g.rank-1)/(ranks.length-1)));
-      return `<div class="cxo-row"><b>${g.rank??"—"}</b><div><div>${escapeHtml(g.label)}</div><div class="bar"><i style="width:${pct}%;background:${col}"></i></div></div><b style="color:${col};text-align:right;font-size:.75rem">${lbl}</b></div>`;
+      return `<div class="cxo-row${g.hint?" pista":""}"><b>${g.rank??"—"}</b><div><div>${escapeHtml(g.label)}${g.hint?' <span class="cxo-tag" title="Paraula revelada per una pista">💡 pista</span>':""}</div><div class="bar"><i style="width:${pct}%;background:${col}"></i></div></div><b style="color:${col};text-align:right;font-size:.75rem">${lbl}</b></div>`;
     }).join("");
     $("cxoTries").textContent=guesses.length;
+    $("cxoReveal").disabled=solved||!secret;
     const ranked=guesses.filter(g=>g.rank!==null).map(g=>g.rank);
     $("cxoBest").textContent=ranked.length?Math.min(...ranked):"—";
   };
@@ -1794,7 +1795,7 @@ $("resetConfirm").onclick=()=>{
     dailyDay=date; refreshDailyStatus("contexto");
     $("cxoToday").disabled=!!date; $("cxoSaved").disabled=!date;
     secret=saved?.word||word; secretNorm=semanticNorm(secret); guesses=[]; solved=false; dailyResult=""; ranks=null;
-    $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true;
+    $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoReveal").disabled=true;
     $("cxoClue").textContent=""; $("cxoClue").style.display="none"; $("cxoInput").value=""; $("cxoForms").innerHTML="";
     $("cxoStorageStatus").textContent="";
     showGameMode("cxoMode",date?"repte diari":mode,date||""); setHint("Preparant el mapa semàntic…",false); $("cxoList").innerHTML="";
@@ -1810,11 +1811,12 @@ $("resetConfirm").onclick=()=>{
       ranks=new Uint32Array(model.size); order.forEach((index,i)=>{ ranks[index]=i+1; });
       $("cxoSize").textContent=model.size.toLocaleString("ca");
       if(saved){
+        const hintLabels=new Set(Array.isArray(saved.hints)?saved.hints.filter(x=>typeof x==="string"):[]);
         guesses=saved.guesses.map(label=>{
           const index=model.pick(label);
           return index===undefined
             ?{n:semanticNorm(label),label,rank:null}
-            :{n:semanticNorm(model.words[index]),i:index,label:model.words[index],rank:ranks[index]};
+            :{n:semanticNorm(model.words[index]),i:index,label:model.words[index],rank:ranks[index],hint:hintLabels.has(label)||hintLabels.has(model.words[index])};
         });
         dailyResult=saved.solution;
         if(dailyResult==="won"&&!guesses.some(guess=>guess.i===secretIndex))
@@ -1868,7 +1870,7 @@ $("resetConfirm").onclick=()=>{
     const rk=ranks[index];
     guesses.push({n:k,i:index,label:model.words[index],rank:rk});
     $("cxoInput").value=""; $("cxoForms").innerHTML="";
-    if(index===secretIndex){ solved=true; dailyResult="won"; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; setHint(`🎉 Encert! Era «${secret}» en ${guesses.length} ${guesses.length===1?"intent":"intents"}.`); }
+    if(index===secretIndex){ solved=true; dailyResult="won"; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoReveal").disabled=true; setHint(`🎉 Encert! Era «${secret}» en ${guesses.length} ${guesses.length===1?"intent":"intents"}.`); }
     else setHint(`Posició ${rk.toLocaleString("ca")} de ${ranks.length.toLocaleString("ca")}. Com més baixa, més relació.`);
     render();
     saveRoundProgress();
@@ -1877,33 +1879,75 @@ $("resetConfirm").onclick=()=>{
 
   const revealSecret=()=>{
     if(!secret||solved) return;
-    solved=true; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoForms").innerHTML="";
+    solved=true; $("cxoSend").disabled=true; $("cxoClueBtn").disabled=true; $("cxoReveal").disabled=true; $("cxoForms").innerHTML="";
     dailyResult="revealed";
     setHint(`El mot secret era <b style="color:var(--err)">${escapeHtml(secret)}</b>.`,true,true);
     saveRoundProgress();
   };
   $("cxoReveal").onclick=()=>{
     if(!secret||solved) return;
+    $("cxoClueDef").disabled=$("cxoClueNear").disabled=$("cxoClueBtn").disabled;
     $("cxoRevealDialog").showModal();
   };
   $("cxoRevealCancel").onclick=()=>$("cxoRevealDialog").close();
   $("cxoRevealConfirm").onclick=()=>{ $("cxoRevealDialog").close(); revealSecret(); };
-  $("cxoClueBtn").onclick=async()=>{
+  const viccionariDefinitions=extract=>{
+    const lang=extract.match(/^==\s*Català\s*==\s*$/m);
+    if(!lang) return [];
+    let tail=extract.slice(lang.index+lang[0].length);
+    const next=tail.search(/^==\s*[^=\n]+==\s*$/m);
+    if(next>=0) tail=tail.slice(0,next);
+    const pos=/^(Nom|Verb|Adjectiu|Adverbi|Pronom|Preposició|Conjunció|Interjecció|Article|Determinant|Numeral|Locució|Contracció|Prefix|Sufix|Abreviatura|Sigla)\b/i;
+    const out=[]; let inPos=false, skipped=false;
+    for(const line of tail.split("\n")){
+      const h=line.match(/^=+\s*(.+?)\s*=+\s*$/);
+      if(h){ inPos=pos.test(h[1]); skipped=false; continue; }
+      const t=line.trim();
+      if(!inPos||!t) continue;
+      if(!skipped){ skipped=true; continue; }
+      const d=t.replace(/^\d+[.)]\s*/,"");
+      if(d.length>=6&&out.length<3) out.push(d);
+    }
+    return out;
+  };
+    $("cxoClueDef").onclick=async()=>{
+    $("cxoRevealDialog").close();
+    if(!secret||solved) return;
     const current=round, word=secret, target=secretNorm;
-    $("cxoClueBtn").disabled=true; $("cxoClue").style.display="block"; $("cxoClue").textContent="Buscant una pista a la Viquipèdia…";
+    $("cxoClueBtn").disabled=true; $("cxoClue").style.display="block"; $("cxoClue").textContent="Buscant la definició al Viccionari…";
     try{
-      const data=await fetchJson(`https://ca.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&titles=${encodeURIComponent(word)}&format=json&origin=*`,"Viquipèdia"), page=Object.values(data?.query?.pages||{})[0];
-      if(data.error||!page?.extract) throw new Error(data.error?.info||"No hi ha cap pista disponible.");
+      const extract=await wiktionaryExtract(word.toLowerCase(),true);
       if(current!==round||solved) return;
-      const sentence=page.extract.split(/(?<=[.!?])\s/)[0].slice(0,240);
-      const masked=sentence.replace(/\p{L}[\p{L}\p{M}]*/gu,part=>semanticNorm(part).includes(target)?"[…]":part);
-      $("cxoClue").textContent=`Pista de la Viquipèdia: ${masked}`;
+      const defs=viccionariDefinitions(extract);
+      if(!defs.length) throw new Error("No hi ha cap definició disponible.");
+      const masked=defs.join(" · ").replace(/\p{L}[\p{L}\p{M}]*/gu,part=>semanticNorm(part).includes(target)?"[…]":part);
+      $("cxoClue").textContent=`Pista del Viccionari: ${masked}`;
     }catch(error){
       if(current!==round||solved) return;
-      console.error("No s'ha pogut obtenir la pista.",error);
-      $("cxoClue").textContent="No s'ha pogut obtenir la pista de la Viquipèdia. Pots continuar jugant o tornar-ho a provar.";
-      $("cxoClueBtn").disabled=false;
+      console.error("No s'ha pogut obtenir la definició.",error);
+      $("cxoClue").textContent=isRateLimited(error)?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut obtenir la definició del Viccionari. Prova l'altra pista o torna-ho a provar.";
+    }finally{
+      if(current===round&&!solved) $("cxoClueBtn").disabled=false;
     }
+  };
+  $("cxoClueNear").onclick=()=>{
+    $("cxoRevealDialog").close();
+    if(!secret||solved) return;
+    const model=getSemanticModel();
+    const known=guesses.filter(g=>g.rank!=null).map(g=>g.rank);
+    const best=known.length?Math.min(...known):ranks.length;
+    const used=new Set(guesses.map(g=>g.i));
+    let target=Math.max(2,Math.ceil((best+1)/2)), idx=-1;
+    while(target<best){
+      idx=ranks.indexOf(target);
+      if(idx>=0&&!used.has(idx)) break;
+      idx=-1; target++;
+    }
+    if(idx<0){ setHint("Ja ets massa a prop: no hi ha cap paraula intermèdia per mostrar."); return; }
+    guesses.push({n:semanticNorm(model.words[idx]),i:idx,label:model.words[idx],rank:target,hint:true});
+    setHint(`Pista: «${model.words[idx]}» és a la posició ${target.toLocaleString("ca")}.`);
+    render();
+    saveRoundProgress();
   };
   // Si el mot escrit té diverses grafies amb accent al model (te/té), les ofereix abans d'enviar.
   const renderForms=()=>{
@@ -2036,7 +2080,7 @@ $("resetConfirm").onclick=()=>{
     title=saved.title; tokens=tokenize(saved.body); pageId=saved.pageId;
     revealed=new Set(saved.revealed); hints=new Map(saved.hints);
     selectedHints.clear(); saved.selectedHints.forEach(([word,kind])=>selectedHints.set(word,kind));
-    tries=saved.tries; hits=saved.hits; hist=saved.hist.map(item=>({...item,n:item.n??1})); solution=saved.solution; solved=!!solution;
+    tries=saved.tries; hits=saved.hits; hist=saved.hist.map(item=>item.pista?{...item,rev:Array.isArray(item.rev)?item.rev.filter(x=>typeof x==="string"):[]}:({...item,n:item.n??1})); solution=saved.solution; solved=!!solution;
     render(); $("pedSend").disabled=solved; $("pedReveal").disabled=solved;
     if(pageId!==null){ $("pedShareCode").value=encodeArticleCode(pageId); $("pedCopyCode").disabled=false; }
     else $("pedShareStatus").textContent="No s'ha pogut generar el codi d'aquest article.";
@@ -2213,6 +2257,11 @@ $("resetConfirm").onclick=()=>{
   }).join("");
 
   let historySort={column:"number",direction:"descending"};
+  const histResult=h=>{
+    if(h.pista&&h.n===undefined) return `${h.rev.length} ${h.rev.length===1?"mot revelat":"mots revelats"}`;
+    const counts=[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0";
+    return h.pista?`<span class="cxo-tag" title="Mot revelat per una pista">💡 pista</span> ${counts}`:counts;
+  };
   const render=()=>{
     $("pedTries").textContent=tries; $("pedHits").textContent=hits;
     if(solved) $("pedReveal").disabled=true;
@@ -2220,6 +2269,7 @@ $("resetConfirm").onclick=()=>{
     $("pedBody").innerHTML=renderToks(tokens,false);
     let nextNumber=tries;
     const entries=hist.map(h=>{
+      if(h.pista&&h.n===undefined) return {h,number:nextNumber+0.5,label:"💡"};
       const end=nextNumber, start=end-(h.n??1)+1;
       nextNumber=start-1;
       return {h,number:start,label:start===end?String(end):`${start}–${end}`};
@@ -2232,7 +2282,7 @@ $("resetConfirm").onclick=()=>{
         return (historySort.direction==="ascending"?order:-order)||a.number-b.number;
       });
     }
-    $("pedHist").innerHTML=entries.map(({h,label})=>`<tr data-w="${escapeHtml(h.w)}" tabindex="0" title="Marca aquest mot al text"><td>${label}</td><td>${escapeHtml(h.w)}</td><td><b>${[h.c?`${h.c} ${h.c===1?"exacta":"exactes"}`:"",h.syn?`${h.syn} ${h.syn===1?"possible sinònim":"possibles sinònims"}`:"",h.s?`${h.s} ${h.s===1?"semblant":"semblants"}`:"",h.sem?`${h.sem} ${h.sem===1?"relacionat":"relacionats"}`:""].filter(Boolean).join(" · ")||"0"}</b></td></tr>`).join("");
+    $("pedHist").innerHTML=entries.map(({h,label})=>`<tr class="${h.pista?"ped-pista":""}" data-w="${escapeHtml(h.pista&&h.n===undefined?h.rev.join(" "):h.w)}" tabindex="0" title="Marca aquest mot al text"><td>${label}</td><td>${escapeHtml(h.w)}</td><td><b>${histResult(h)}</b></td></tr>`).join("");
     const numberActive=historySort.column==="number", wordActive=historySort.column==="word";
     $("pedHistNumberHeader").setAttribute("aria-sort",numberActive?historySort.direction:"none");
     $("pedHistWordHeader").setAttribute("aria-sort",wordActive?historySort.direction:"none");
@@ -2351,7 +2401,7 @@ $("resetConfirm").onclick=()=>{
     if(!title||solved||busy) return;
     const raw=$("pedInput").value.trim(), k=semanticNorm(raw); if(!k)return;
     const current=round, currentFeedback=++feedbackSequence, words=new Map(raw.split(/\s+/).map(w=>[semanticNorm(w),w]).filter(([w])=>w));
-    const previousWords=new Set(hist.flatMap(h=>h.w.split(/\s+/).map(semanticNorm)));
+    const previousWords=new Set(hist.filter(h=>!(h.pista&&h.n===undefined)).flatMap(h=>h.w.split(/\s+/).map(semanticNorm)));
     const repeated=[];
     for(const [w,original] of words){
       if(previousWords.has(w)){ repeated.push(original); words.delete(w); }
@@ -2555,7 +2605,25 @@ $("resetConfirm").onclick=()=>{
     if(restoreInputFocusOnHintClose) setTimeout(()=>$("pedInput").focus(),0);
     restoreInputFocusOnHintClose=false;
   };
-  $("pedReveal").onclick=()=>{ if(!solved) $("pedRevealDialog").showModal(); };
+  $("pedReveal").onclick=()=>{ if(solved) return; $("pedRevealHint").disabled=!tokens.length; $("pedRevealDialog").showModal(); };
+  $("pedRevealHint").onclick=async()=>{
+    if(solved||!tokens.length||busy) return;
+    const titleWords=new Set(tokenize(title).filter(t=>t.word).map(t=>t.n));
+    const counts=new Map();
+    tokens.forEach(t=>{ if(t.word&&!revealed.has(t.n)&&!titleWords.has(t.n)) counts.set(t.n,(counts.get(t.n)||0)+1); });
+    const strict=[...counts].filter(([n,c])=>n.length>4&&c>1).map(([n])=>n);
+    const pool=strict.length?strict:[...counts.keys()];
+    $("pedRevealDialog").close();
+    if(!pool.length){ feedback("No queda cap mot per revelar."); return; }
+    const word=shuf(pool)[0];
+    const shown=tokens.find(t=>t.word&&t.n===word)?.raw||word;
+    const previousInput=$("pedInput").value, current=round, before=hist.length;
+    $("pedInput").value=shown;
+    await guess();
+    if(current!==round) return;
+    $("pedInput").value=previousInput;
+    if(hist.length>before){ hist[0].pista=true; render(); save(); }
+  };
   $("pedRevealCancel").onclick=()=>$("pedRevealDialog").close();
   $("pedRevealConfirm").onclick=()=>{
     $("pedRevealDialog").close();

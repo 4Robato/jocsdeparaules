@@ -301,6 +301,9 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
   .appearance-menu{position:static;width:min(230px,calc(100vw - 20px));margin-top:6px;margin-left:calc(44px - min(230px,100vw - 20px));box-shadow:none}
   html[data-theme="dark"] .appearance-menu{box-shadow:none}
 }
+.ped-pista td{font-style:italic;background:rgba(176,96,0,.08)}
+.cxo-row.pista{border-style:dashed;border-color:var(--warn)}
+.cxo-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;border:1px solid var(--warn);color:var(--warn);font-size:.68rem;font-weight:800;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -425,7 +428,6 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
       <button class="btn pri" id="cxoRand">Aleatòria</button>
       <button class="btn" id="cxoToday">Repte diari</button>
       <button class="btn" id="cxoSaved" disabled>Partida guardada</button>
-      <button class="btn" id="cxoClueBtn" disabled>Pista</button>
       <button class="btn" id="cxoReveal">Mostra la paraula</button>
     </div>
     <div id="cxoMode" class="game-mode" role="status"></div>
@@ -553,7 +555,10 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 
 <dialog id="pedRevealDialog" class="modal" aria-labelledby="pedRevealTitle" aria-describedby="pedRevealDescription">
   <h2 id="pedRevealTitle">Vols mostrar la solució?</h2>
-  <p id="pedRevealDescription">La partida es marcarà com a descoberta.</p>
+  <p id="pedRevealDescription">La partida es marcarà com a descoberta. Si només necessites un cop de mà, demana una pista.</p>
+  <div class="modal-acts">
+    <button class="btn" id="pedRevealHint" type="button">Pista: revela un mot repetit</button>
+  </div>
   <div class="modal-acts">
     <button class="btn" id="pedRevealCancel" autofocus>Continua jugant</button>
     <button class="btn pri" id="pedRevealConfirm">Mostra la solució</button>
@@ -562,10 +567,15 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 
 <dialog id="cxoRevealDialog" class="modal" aria-labelledby="cxoRevealTitle" aria-describedby="cxoRevealDescription">
   <h2 id="cxoRevealTitle">Vols mostrar la paraula?</h2>
-  <p id="cxoRevealDescription">La partida es marcarà com a descoberta.</p>
+  <p id="cxoRevealDescription">La partida es marcarà com a descoberta. Si només necessites un cop de mà, demana una pista.</p>
+  <button id="cxoClueBtn" type="button" hidden disabled aria-hidden="true" tabindex="-1">Pista</button>
   <div class="modal-acts">
-    <button class="btn" id="cxoRevealCancel" autofocus>Continua jugant</button>
-    <button class="btn pri" id="cxoRevealConfirm">Mostra la paraula</button>
+    <button class="btn" id="cxoClueDef" type="button">Pista: definició del Viccionari</button>
+    <button class="btn" id="cxoClueNear" type="button">Pista: paraula més propera</button>
+  </div>
+  <div class="modal-acts">
+    <button class="btn" id="cxoRevealCancel" type="button" autofocus>Continua jugant</button>
+    <button class="btn pri" id="cxoRevealConfirm" type="button">Mostra la paraula</button>
   </div>
 </dialog>
 
