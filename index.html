@@ -11,6 +11,7 @@
 :root{
   --bg:#f4f4ef;--card:#fff;--line:#d8d8cc;--text:#121213;--muted:#555;
   --ok:#188038;--warn:#b06000;--err:#c5221f;
+  --sem-lo:#e4f2fc;--sem-hi:#a8d2f2;--sem-border:#568eb5;--sem-ink:#285e80;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
@@ -172,23 +173,23 @@ html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacS
 .blk.sim,.blk.syn,.blk.sem{position:relative;color:transparent}
 .blk.sim{background:#fff3cd;border-color:#e0b95e}
 .blk.syn{background:#e8dcfa;border-color:#8c61b4}
-.blk.sem{background:#d9ecfa;border-color:#568eb5}
+.blk.sem{background:#d9ecfa;border-color:var(--sem-border)}
 .blk.sim::after,.blk.syn::after,.blk.sem::after{content:attr(data-tag);position:absolute;left:50%;top:-1.05em;transform:translateX(-50%);color:#fff;font-size:.62rem;font-weight:700;line-height:1;padding:2px 4px;border-radius:3px;white-space:nowrap;pointer-events:none}
-.blk.sim::after{background:#5c4a14}.blk.syn::after{background:#634080}.blk.sem::after{background:#285e80}
+.blk.sim::after{background:#5c4a14}.blk.syn::after{background:#634080}.blk.sem::after{background:var(--sem-ink)}
 .blk.has-extra::after{content:none}
 .hint-group{position:relative}
 .hint-tag{position:absolute;left:50%;top:calc(-1.05em - 1px);transform:translateX(-50%);color:#fff;font-size:.62rem;font-weight:700;line-height:1;padding:2px 4px;border-radius:3px;white-space:nowrap;pointer-events:none}
 .hint-stars{position:absolute;left:100%;top:0;bottom:0;display:flex;align-items:stretch;gap:2px;margin-left:2px;line-height:1}
-.sim .hint-tag{background:#5c4a14}.syn .hint-tag{background:#634080}.sem .hint-tag{background:#285e80}
+.sim .hint-tag{background:#5c4a14}.syn .hint-tag{background:#634080}.sem .hint-tag{background:var(--sem-ink)}
 .hint-star,.hint-word{font-weight:700;border-radius:3px;padding:1px 3px;box-sizing:border-box}
 .hint-stars button.hint-star{display:inline-flex;align-items:center;justify-content:center;border:0;font:inherit;line-height:1;padding:0 3px;margin:0;align-self:stretch;cursor:pointer;pointer-events:auto}
 .hint-stars button.hint-star.same{display:inline-flex;align-items:flex-start;padding:0 3px 2px;line-height:.65}
 .hint-star:focus-visible{outline:2px solid #121213;outline-offset:2px}
 .hint-star.sim,.hint-word.sim{color:#5c4a14;background:#fff3cd}
 .hint-star.syn,.hint-word.syn{color:#634080;background:#e8dcfa}
-.hint-star.sem,.hint-word.sem{color:#285e80;background:#d9ecfa}
+.hint-star.sem,.hint-word.sem{color:var(--sem-ink);background:#d9ecfa}
 button.blk{border:0;border-bottom:1px solid;cursor:pointer;font:inherit;line-height:normal;padding:1px 0}
-button.blk.sim{border-color:#e0b95e}button.blk.syn{border-color:#8c61b4}button.blk.sem{border-color:#568eb5}
+button.blk.sim{border-color:#e0b95e}button.blk.syn{border-color:#8c61b4}button.blk.sem{border-color:var(--sem-border)}
 button.blk:focus-visible{outline:2px solid #121213;outline-offset:3px}
 .ped-image{display:block;max-width:100%;max-height:300px;object-fit:contain;margin:12px auto}
 .rev{background:#e6f4ea;color:#0f5132;border-radius:4px;padding:0 3px;font-weight:700}
@@ -224,7 +225,7 @@ button.blk:focus-visible{outline:2px solid #121213;outline-offset:3px}
 .info-row>i{font-style:normal;font-size:1.3rem;flex:none;width:1.8rem;text-align:center}
 .info-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}
 .info-chip{padding:3px 8px;border-radius:6px;font-size:.78rem;font-weight:700;color:#121213}
-.info-chip.syn{background:#e8dcfa}.info-chip.sim{background:#fff3cd}.info-chip.sem{background:#d9ecfa}
+.info-chip.syn{background:#e8dcfa}.info-chip.sim{background:#fff3cd}.info-chip.sem{background:var(--sem-lo)}
 .info-tiles{display:flex;justify-content:center;gap:4px;margin:8px 0}
 .info-tile{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:#fff;font-weight:800}
 .info-tile.c{background:#6aaa64}.info-tile.p{background:#c9b458}.info-tile.a{background:#787c7e}
@@ -251,6 +252,7 @@ html[data-theme="dark"]{
   color-scheme:dark;
   --bg:#17191b;--card:#242729;--line:#454a4e;--text:#f1f3f4;--muted:#b5bbc0;
   --ok:#79d99a;--warn:#ffca78;--err:#ff8580;
+  --sem-lo:#e4f2fc;--sem-hi:#a8d2f2;--sem-border:#568eb5;--sem-ink:#285e80;
 }
 html[data-theme="dark"] .hub{background:rgba(23,25,27,.96)}
 html[data-theme="dark"] .tab.active{background:#e1e5e8;color:#17191b}
@@ -290,8 +292,10 @@ html[data-theme="dark"] .bar{background:#3a3f42}
 html[data-theme="dark"] .blk{background:#343a3d;border-color:#555d61}
 html[data-theme="dark"] .blk.sim{background:#fff3cd;border-color:#e0b95e}
 html[data-theme="dark"] .blk.syn{background:#e8dcfa;border-color:#8c61b4}
-html[data-theme="dark"] .blk.sem{background:#d9ecfa;border-color:#568eb5}
 html[data-theme="dark"] .rev{background:#244b36;color:#b9f1ca}
+html[data-theme="dark"] .hint-star.sim,html[data-theme="dark"] .hint-word.sim{color:#5c4a14;background:#fff3cd}
+html[data-theme="dark"] .hint-star.syn,html[data-theme="dark"] .hint-word.syn{color:#634080;background:#e8dcfa}
+html[data-theme="dark"] .hint-star:focus-visible{outline-color:#121213}
 html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 @media(max-width:480px){
   .hub{align-items:flex-start}
@@ -304,9 +308,14 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 .ped-pista td{font-style:italic;background:rgba(176,96,0,.08)}
 .cxo-row.pista{border-style:dashed;border-color:var(--warn)}
 .cxo-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;border:1px solid var(--warn);color:var(--warn);font-size:.68rem;font-weight:800;vertical-align:middle}
-.blk.sem{background:color-mix(in srgb,#e4f2fc calc((1 - var(--sem,0)) * 100%),#a8d2f2 calc(var(--sem,0) * 100%));border-color:#568eb5}
-.blk.sem:not([style]){background:#d9ecfa}
-.hint-star.sem[style],.hint-word.sem[style]{background:color-mix(in srgb,#e4f2fc calc((1 - var(--sem,0)) * 100%),#a8d2f2 calc(var(--sem,0) * 100%))}
+.blk.sem,
+html[data-theme="dark"] .blk.sem,
+.hint-star.sem[style],
+.hint-word.sem[style]{
+  background:color-mix(in srgb,var(--sem-lo) calc((1 - var(--sem,0)) * 100%),var(--sem-hi) calc(var(--sem,0) * 100%));
+  border-color:var(--sem-border);
+}
+.hint-star.sem,.hint-word.sem{color:var(--sem-ink)}
 </style>
 </head>
 <body>
