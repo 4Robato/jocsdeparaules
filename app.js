@@ -2482,7 +2482,7 @@ $("resetConfirm").onclick=()=>{
           const shown=best!==undefined?model.words[best]:original.toLowerCase();
           const similar=missingWords.has(w)&&isSimilarWord(w,hn);
           // A weaker semantic match than the existing hint is not shown, so it must not be counted either.
-          const semApplied=score>=0.55&&setHint(hn,"sem",shown,score);
+          const semApplied=score>=0.50&&setHint(hn,"sem",shown,score);
           if(similar){ recordMatch(w,hn,"sim"); setHint(hn,"sim",shown,score); }
           else if(semApplied) recordMatch(w,hn,"sem");
         });

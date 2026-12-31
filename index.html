@@ -449,7 +449,7 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
   <details class="ped-help">
     <summary>Sobre el model semàntic</summary>
     <p>Les posicions ordenen els mots del vocabulari per semblança dels seus vectors. La relació és aproximada: dos mots relacionats no han de ser sinònims i el model pot equivocar-se. S'ignoren els accents en escriure, però es distingeixen la c i la ç. Quan l'accent canvia el significat (te/té, mes/més…), sota el camp apareixen les dues formes per triar-ne una; amb Intro s'envia la que has escrit. Els mots absents del model es consulten al Viccionari i, si hi consten en català, apareixen com a desconeguts sense posició. Aquesta consulta i la pista de la Viquipèdia necessiten connexió.</p>
-    <p>Els mots aleatoris del model es contrasten amb noms, verbs i adjectius del <a href="http://adimen.si.ehu.es/web/MCR/">Multilingual Central Repository 3.0</a>, de Gonzalez-Agirre, Laparra i Rigau (2012), distribuït per <a href="https://github.com/omwn/omw-data">Open Multilingual Wordnet</a> sota <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. La llista inclosa és una selecció dels mots presents al model; pot contenir mots poc habituals o amb més d'una categoria.</p>
+    <p>Els mots aleatoris del model es contrasten amb noms, verbs i adjectius del <a href="http://adimen.si.ehu.es/web/MCR/">Multilingual Central Repository 3.0</a>, de Gonzalez-Agirre, Laparra i Rigau (2012), distribuït per <a href="https://github.com/omwn/omw-data">Open Multilingual Wordnet</a> sota <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. La llista inclosa és una selecció dels mots presents al model; pot contenir mots poc habituals o amb més d'una categoria. El generador també descarta algunes entrades llargues que semblen concatenacions de mots ja coneguts, però no valida tot el vocabulari com si fos un diccionari.</p>
     <p>Vectors catalans de <a href="https://fasttext.cc/docs/en/crawl-vectors.html">fastText</a>, derivats i quantificats, de Grave, Bojanowski, Gupta, Joulin i Mikolov, <i>Learning Word Vectors for 157 Languages</i> (2018), sota <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
   </details>
 </div></section>
@@ -557,7 +557,7 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
   <h2 id="pedRevealTitle">Vols mostrar la solució?</h2>
   <p id="pedRevealDescription">La partida es marcarà com a descoberta. Si només necessites un cop de mà, demana una pista.</p>
   <div class="modal-acts">
-    <button class="btn" id="pedRevealHint" type="button">Pista: revela un mot repetit</button>
+    <button class="btn" id="pedRevealHint" type="button">Pista: revela un mot</button>
   </div>
   <div class="modal-acts">
     <button class="btn" id="pedRevealCancel" autofocus>Continua jugant</button>
