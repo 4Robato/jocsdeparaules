@@ -304,6 +304,9 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
 .ped-pista td{font-style:italic;background:rgba(176,96,0,.08)}
 .cxo-row.pista{border-style:dashed;border-color:var(--warn)}
 .cxo-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;border:1px solid var(--warn);color:var(--warn);font-size:.68rem;font-weight:800;vertical-align:middle}
+.blk.sem{background:color-mix(in srgb,#e4f2fc calc((1 - var(--sem,0)) * 100%),#a8d2f2 calc(var(--sem,0) * 100%));border-color:#568eb5}
+.blk.sem:not([style]){background:#d9ecfa}
+.hint-star.sem[style],.hint-word.sem[style]{background:color-mix(in srgb,#e4f2fc calc((1 - var(--sem,0)) * 100%),#a8d2f2 calc(var(--sem,0) * 100%))}
 </style>
 </head>
 <body>
@@ -530,7 +533,7 @@ html[data-theme="dark"] .appearance-menu{box-shadow:0 4px 16px rgba(0,0,0,.45)}
   <button class="btn" id="pedReveal">Mostra la solució</button>
   <details class="ped-filters ped-help">
     <summary>Ajuda i pistes</summary>
-    <p>Escriu mots per descobrir-los al text i trobar el títol. S'ignoren els accents, però es distingeixen la c i la ç. Lila indica un possible sinònim del Viccionari; groc, una semblança en l'escriptura; blau, una possible relació de significat segons el model semàntic, tant si el mot escrit apareix a l'article com si no. Els sinònims es consulten per als mots d'almenys quatre lletres. Una relació no implica que siguin sinònims. Prem un asterisc per mostrar la pista del seu color, o el mot ocult per veure totes les pistes.</p>
+    <p>Escriu mots per descobrir-los al text i trobar el títol. S'ignoren els accents, però es distingeixen la c i la ç. Lila indica un possible sinònim del Viccionari; groc, una semblança en l'escriptura; blau, una possible relació de significat segons el model semàntic (com més intens és el blau, més a prop del mot ocult), tant si el mot escrit apareix a l'article com si no. Els sinònims es consulten per als mots d'almenys quatre lletres. Una relació no implica que siguin sinònims. Prem un asterisc per mostrar la pista del seu color, o el mot ocult per veure totes les pistes.</p>
     <p>El repte diari tria segons la data local entre articles de qualitat de la Viquipèdia, sense aplicar els filtres. Es desa a part de la partida habitual.</p>
     <p>Sense temes seleccionats es tria entre articles populars dels darrers tres mesos complets, també sense tipus; amb temes seleccionats, entre articles d'algun d'ells amb molts enllaços a Wikidata. Els filtres són orientatius: els articles sense tipus podrien pertànyer a un tema exclòs.</p>
   </details>

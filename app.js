@@ -2236,6 +2236,7 @@ $("resetConfirm").onclick=()=>{
     els[flashIdx%els.length].scrollIntoView({block:"center",behavior:"smooth"});
     flashIdx=(flashIdx+1)%els.length;
   };
+  const semStrength=score=>Math.max(0,Math.min(1,(score-0.53)/(0.85-0.53)));
   const hintLabels={syn:"Possible sinònim",sim:"Semblança en l'escriptura",sem:"Possible relació semàntica"};
   const renderToks=(arr,isTitle=false)=>arr.map(t=>{
     if(!t.word) return escapeHtml(t.raw);
@@ -2244,14 +2245,15 @@ $("resetConfirm").onclick=()=>{
     const options=hints.get(t.n), selected=selectedHints.get(t.n);
     const kind=options&&(options[selected]?selected:options.syn?"syn":options.sim?"sim":"sem"), h=options?.[kind];
     const len=Math.min(8,Math.max(2,t.raw.length));
+    const semStyle=kind==="sem"&&h&&typeof h.score==="number"?` style="--sem:${semStrength(h.score).toFixed(2)}"`:"";
     if(h&&!isTitle){
       const multiple=Object.keys(options).length>1, tag=escapeHtml(h.label);
       const label=hintLabels[kind];
       if(multiple){
-        const stars=["syn","sim","sem"].filter(other=>other!==kind&&options[other]).map(other=>{ const same=options[other].label===options[kind].label; return `<button type="button" class="hint-star ${other}${same?" same":""}" data-word="${escapeHtml(t.n)}" data-kind="${other}" aria-label="Mostra la pista: ${hintLabels[other]}${same?" (igual que la mostrada)":""}">${same?"=":"*"}</button>`; }).join("");
-        return `<span class="hint-group ${kind}"><button type="button" class="blk ${kind}${fl} has-extra" data-word="${escapeHtml(t.n)}" aria-label="Mostra totes les pistes d'aquest mot ocult">${"■".repeat(len)}</button><span class="hint-tag"><span aria-hidden="true">${tag}</span><span class="hint-stars">${stars}</span></span></span>`;
+        const stars=["syn","sim","sem"].filter(other=>other!==kind&&options[other]).map(other=>{ const same=options[other].label===options[kind].label; const st=other==="sem"?` style="--sem:${semStrength(options.sem.score).toFixed(2)}"`:""; return `<button type="button" class="hint-star ${other}${same?" same":""}"${st} data-word="${escapeHtml(t.n)}" data-kind="${other}" aria-label="Mostra la pista: ${hintLabels[other]}${same?" (igual que la mostrada)":""}">${same?"=":"*"}</button>`; }).join("");
+        return `<span class="hint-group ${kind}"><button type="button" class="blk ${kind}${fl} has-extra"${semStyle} data-word="${escapeHtml(t.n)}" aria-label="Mostra totes les pistes d'aquest mot ocult">${"■".repeat(len)}</button><span class="hint-tag"><span aria-hidden="true">${tag}</span><span class="hint-stars">${stars}</span></span></span>`;
       }
-      return `<button type="button" class="blk ${kind}${fl}" data-word="${escapeHtml(t.n)}" data-tag="${tag}" title="${label}" aria-label="Mostra la pista: ${label}">${"■".repeat(len)}</button>`;
+      return `<button type="button" class="blk ${kind}${fl}"${semStyle} data-word="${escapeHtml(t.n)}" data-tag="${tag}" title="${label}" aria-label="Mostra la pista: ${label}">${"■".repeat(len)}</button>`;
     }
     return `<span class="blk">${"■".repeat(len)}</span>`;
   }).join("");
@@ -2591,7 +2593,7 @@ $("resetConfirm").onclick=()=>{
     for(const [kind,label] of [["syn","Possible sinònim"],["sim","Semblança d'escriptura"],["sem","Relació semàntica"]]){
       if(!options?.[kind]) continue;
       const item=document.createElement("li"), word=document.createElement("span");
-      word.className=`hint-word ${kind}`; word.textContent=options[kind].label.slice(1);
+      word.className=`hint-word ${kind}`; if(kind==="sem"&&typeof options.sem.score==="number") word.style.setProperty("--sem",semStrength(options.sem.score).toFixed(2)); word.textContent=options[kind].label.slice(1);
       item.append(`${label}: `,word); list.appendChild(item);
     }
     restoreInputFocusOnHintClose=event.detail===0
