@@ -317,6 +317,18 @@ html[data-theme="dark"] .blk.sem,
 }
 .hint-star.sem,.hint-word.sem{color:var(--sem-ink)}
 </style>
+<style>
+  details.ped-help, details.ped-help > summary, details.ped-help > :not(summary) {
+    text-align: left !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    align-self: flex-start !important;
+    box-sizing: border-box;
+  }
+  details.ped-help > summary {
+    width: 100%;
+  }
+</style>
 </head>
 <body>
 <div id="loadingScreen" role="status" aria-live="polite">
@@ -460,6 +472,7 @@ html[data-theme="dark"] .blk.sem,
   <div id="cxoList" class="cxo-list"></div>
   <details class="ped-help">
     <summary>Sobre el model semàntic</summary>
+    <p><a href="modelsemantic.html">Explora el model semàntic</a>.</p>
     <p>Les posicions ordenen els mots del vocabulari per semblança dels seus vectors. La relació és aproximada: dos mots relacionats no han de ser sinònims i el model pot equivocar-se. S'ignoren els accents en escriure, però es distingeixen la c i la ç. Quan l'accent canvia el significat (te/té, mes/més…), sota el camp apareixen les dues formes per triar-ne una; amb Intro s'envia la que has escrit. Els mots absents del model es consulten al Viccionari i, si hi consten en català, apareixen com a desconeguts sense posició. Aquesta consulta i la pista de la Viquipèdia necessiten connexió.</p>
     <p>Els mots aleatoris del model es contrasten amb noms, verbs i adjectius del <a href="http://adimen.si.ehu.es/web/MCR/">Multilingual Central Repository 3.0</a>, de Gonzalez-Agirre, Laparra i Rigau (2012), distribuït per <a href="https://github.com/omwn/omw-data">Open Multilingual Wordnet</a> sota <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. La llista inclosa és una selecció dels mots presents al model; pot contenir mots poc habituals o amb més d'una categoria. El generador també descarta algunes entrades llargues que semblen concatenacions de mots ja coneguts, però no valida tot el vocabulari com si fos un diccionari.</p>
     <p>Vectors catalans de <a href="https://fasttext.cc/docs/en/crawl-vectors.html">fastText</a>, derivats i quantificats, de Grave, Bojanowski, Gupta, Joulin i Mikolov, <i>Learning Word Vectors for 157 Languages</i> (2018), sota <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
@@ -542,6 +555,7 @@ html[data-theme="dark"] .blk.sem,
   <button class="btn" id="pedReveal">Mostra la solució</button>
   <details class="ped-filters ped-help">
     <summary>Ajuda i pistes</summary>
+    <p><a href="modelsemantic.html">Explora el model semàntic</a>.</p>
     <p>Escriu mots per descobrir-los al text i trobar el títol. S'ignoren els accents, però es distingeixen la c i la ç. Lila indica un possible sinònim del Viccionari; groc, una semblança en l'escriptura; blau, una possible relació de significat segons el model semàntic (com més intens és el blau, més a prop del mot ocult), tant si el mot escrit apareix a l'article com si no. Els sinònims es consulten per als mots d'almenys quatre lletres. Una relació no implica que siguin sinònims. Prem un asterisc per mostrar la pista del seu color, o el mot ocult per veure totes les pistes.</p>
     <p>El repte diari tria segons la data local entre articles de qualitat de la Viquipèdia, sense aplicar els filtres. Es desa a part de la partida habitual.</p>
     <p>Sense temes seleccionats es tria entre articles populars dels darrers tres mesos complets, també sense tipus; amb temes seleccionats, entre articles d'algun d'ells amb molts enllaços a Wikidata. Els filtres són orientatius: els articles sense tipus podrien pertànyer a un tema exclòs.</p>

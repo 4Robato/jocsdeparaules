@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Explorador del model semàntic</title>
+  <style>
+    :root {
+      --bg: #141719;
+      --panel: #1e2225;
+      --panel-2: #262b2f;
+      --text: #f1f3f4;
+      --muted: #a9b1b7;
+      --accent: #79d99a;
+      --accent-2: #7cc4fa;
+      --border: #3a4046;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    button:hover { border-color: var(--accent); }
+    .status { color: var(--muted); font-size: 0.88rem; margin-left: auto; }
+    main {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      min-height: 0;
+    }
+    aside {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: #171a1d;
+    }
+    .search-box { padding: 10px; border-bottom: 1px solid var(--border); }
+    input[type="search"], input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    .word-list { overflow: auto; flex: 1; }
+    .word-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(58, 64, 70, 0.45);
+      font-size: 0.93rem;
+    }
+    .word-item:hover { background: rgba(121, 217, 154, 0.12); }
+    .word-item.active { background: rgba(121, 217, 154, 0.22); color: var(--accent); font-weight: 700; }
+
+    .content { display: flex; flex-direction: column; min-height: 0; }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 18px 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .tab-btn {
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: var(--bg);
+      color: var(--accent);
+      border-color: var(--border);
+      margin-bottom: -1px;
+    }
+    .tab-panel { display: none; padding: 18px 22px; overflow: auto; flex: 1; min-height: 0; }
+    .tab-panel.active { display: flex; flex-direction: column; gap: 14px; }
+
+    .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .controls label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.9rem; }
+    .controls input[type="number"] { width: 84px; }
+    .variants { display: flex; flex-wrap: wrap; gap: 6px; }
+    .variant-btn { border-radius: 999px; padding: 4px 10px; font-size: 0.84rem; }
+    .variant-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+    table { width: 100%; border-collapse: collapse; max-width: 820px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.85rem; }
+    .bar-wrap { width: 160px; background: var(--panel); height: 8px; border-radius: 4px; overflow: hidden; }
+    .bar { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+    .link-word { color: var(--accent); cursor: pointer; }
+    .link-word:hover { text-decoration: underline; }
+
+    .canvas-box {
+      position: relative;
+      flex: 1;
+      min-height: 440px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: radial-gradient(circle at center, #1c2429 0%, #111417 100%);
+      overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+    .canvas-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: rgba(20, 23, 25, 0.78);
+      padding: 4px 8px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .tooltip {
+      position: absolute;
+      display: none;
+      pointer-events: none;
+      background: rgba(20, 23, 25, 0.94);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      z-index: 5;
+    }
+
+    .analogy-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(140px, 1fr)) auto;
+      gap: 10px;
+      max-width: 780px;
+      align-items: end;
+    }
+    .analogy-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+    .mode-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mode-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+    .midpoint-grid { display: grid; grid-template-columns: repeat(2, minmax(160px, 1fr)) auto; gap: 10px; max-width: 640px; align-items: end; }
+    .midpoint-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+    .compare-grid { display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)); gap: 12px; max-width: 920px; }
+    .compare-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .compare-card h3 { margin: 0 0 8px; font-size: 0.95rem; color: var(--accent-2); }
+    .compare-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+  </style>
+</head>
+<body>
+<nav aria-label="Navegació"><a href="index.html">← Torna als jocs</a></nav>
+  <header>
+    <strong>Explorador del model semàntic</strong>
+    <input id="fileInput" type="file" accept=".js" style="display:none;" />
+    <button id="pickFileBtn" type="button">Cap fitxer seleccionat</button>
+    <span id="status" class="status">Comprovant semantic-model.js…</span>
+  </header>
+
+  <main>
+    <aside>
+      <div class="search-box">
+        <input id="filterInput" type="search" placeholder="Filtra mots (amb o sense accents)…" disabled />
+      </div>
+      <div id="wordList" class="word-list"></div>
+    </aside>
+
+    <section class="content">
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="table">Taula</button>
+        <button class="tab-btn" data-tab="pca">Mapa PCA 2D</button>
+        <button class="tab-btn" data-tab="analogy">Operacions</button>
+      </nav>
+
+      <!-- PESTANYA 1: TAULA -->
+      <div id="panel-table" class="tab-panel active">
+        <div class="controls">
+          <h2 id="selectedTitle" style="margin:0;">Cap mot seleccionat</h2>
+          <label>Top K <input id="topKInput" type="number" min="1" max="200" value="25" /></label>
+          <span id="queryMeta" class="status" style="margin-left:0;"></span>
+        </div>
+        <div id="variantsBar" class="variants"></div>
+        <table>
+          <thead>
+            <tr><th>#</th><th>Mot relacionat</th><th>Cosinus</th><th>Semblança</th></tr>
+          </thead>
+          <tbody id="neighborsBody"></tbody>
+        </table>
+      </div>
+
+      <!-- PESTANYA 2: MAPA PCA 2D -->
+      <div id="panel-pca" class="tab-panel">
+        <div class="controls">
+          <strong>Projecció PCA local (veïns + mostra del vocabulari)</strong>
+          <label>Mostra <input id="pcaSample" type="number" min="40" max="600" value="220" /></label>
+          <button id="runPca" type="button">Recalcula PCA</button>
+          <button id="recenterPca" type="button">Recentra</button>
+          <span id="pcaMeta" class="status" style="margin-left:0;"></span>
+        </div>
+        <div class="canvas-box">
+          <canvas id="pcaCanvas"></canvas>
+          <div id="pcaTooltip" class="tooltip"></div>
+          <div class="canvas-hint">Verd: mot actiu · Blau: veïns · Gris: mostra · Arrossega per moure · Roda per zoom · Clic per saltar-hi</div>
+        </div>
+      </div>
+
+      <!-- PESTANYA 3: ANALOGIES I OPERACIONS -->
+      <div id="panel-analogy" class="tab-panel">
+        <div class="mode-bar" role="tablist">
+          <button class="mode-btn active" data-op="analogy" type="button">Analogia (A − B + C)</button>
+          <button class="mode-btn" data-op="midpoint" type="button">Entre A i B</button>
+          <button class="mode-btn" data-op="compare" type="button">Compara A i B</button>
+        </div>
+
+        <div id="op-analogy" class="analogy-grid">
+          <label>A (positiu) <input id="anaA" type="text" placeholder="ex. rei" /></label>
+          <label>B (negatiu) <input id="anaB" type="text" placeholder="ex. home" /></label>
+          <label>C (positiu) <input id="anaC" type="text" placeholder="ex. dona" /></label>
+          <button id="runAnalogy" type="button">Calcula A - B + C</button>
+        </div>
+
+        <div id="op-midpoint" class="midpoint-grid" style="display:none;">
+          <label>Mot A <input id="midA" type="text" placeholder="ex. mar" /></label>
+          <label>Mot B <input id="midB" type="text" placeholder="ex. muntanya" /></label>
+          <button id="runMidpoint" type="button">Troba el punt mitjà</button>
+        </div>
+
+        <div id="op-compare" class="midpoint-grid" style="display:none;">
+          <label>Mot A <input id="cmpA" type="text" placeholder="ex. banc" /></label>
+          <label>Mot B <input id="cmpB" type="text" placeholder="ex. caixa" /></label>
+          <button id="runCompare" type="button">Compara veïns</button>
+        </div>
+
+        <div id="analogyMeta" class="status" style="margin-left:0;"></div>
+
+        <div id="analogyTableWrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Candidat</th><th>Cosinus</th><th>Semblança</th></tr>
+            </thead>
+            <tbody id="analogyBody"></tbody>
+          </table>
+        </div>
+
+        <div id="compareWrap" class="compare-grid" style="display:none;">
+          <div class="compare-card">
+            <h3>Exclusius d'A</h3>
+            <ol id="cmpOnlyA" class="compare-list"></ol>
+          </div>
+          <div class="compare-card">
+            <h3>Compartits</h3>
+            <ol id="cmpShared" class="compare-list"></ol>
+          </div>
+          <div class="compare-card">
+            <h3>Exclusius de B</h3>
+            <ol id="cmpOnlyB" class="compare-list"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const semanticNorm = s => s.toLowerCase().normalize("NFD")
+      .replace(/c\u0327/g, "ç").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[·’']/g, "").replace(/[^a-zç0-9 ]/g, "").replace(/\s+/g, " ").trim();
+
+    const workerCode = `
+      const semanticNorm = s => s.toLowerCase().normalize("NFD")
+        .replace(/c\\u0327/g, "ç").replace(/[\\u0300-\\u036f]/g, "")
+        .replace(/[·’']/g, "").replace(/[^a-zç0-9 ]/g, "").replace(/\\s+/g, " ").trim();
+
+      let words = [], dims = 300, vectors = null, lengths = null;
+      let indexMap = new Map(), formsMap = new Map(), exactMap = new Map();
+
+      function initModel(data) {
+        if (!data || data.dimensions !== 300 || !Array.isArray(data.words) || !data.words.length || typeof data.vectors !== "string") {
+          throw new Error("Model semàntic incomplet o format incompatible.");
+        }
+        const binary = atob(data.vectors);
+        dims = data.dimensions;
+        const n = data.words.length;
+        if (binary.length !== n * dims) throw new Error("Mida incorrecta del model semàntic.");
+
+        words = data.words;
+        vectors = new Int8Array(binary.length);
+        lengths = new Float32Array(n);
+        indexMap = new Map(); formsMap = new Map(); exactMap = new Map();
+
+        for (let i = 0; i < binary.length; i++) vectors[i] = binary.charCodeAt(i);
+        for (let i = 0; i < n; i++) {
+          const word = words[i], key = semanticNorm(word), form = word.normalize("NFC");
+          if (!key || exactMap.has(form)) throw new Error("Vocabulari semàntic invàlid.");
+          if (!indexMap.has(key)) { indexMap.set(key, i); formsMap.set(key, []); }
+          formsMap.get(key).push(i);
+          exactMap.set(form, i);
+
+          let sum = 0, base = i * dims;
+          for (let j = 0; j < dims; j++) { const v = vectors[base + j]; sum += v * v; }
+          if (!sum) throw new Error("Vector semàntic buit.");
+          lengths[i] = Math.sqrt(sum);
+        }
+      }
+
+      function pickIndex(query) {
+        const lower = query.toLowerCase().normalize("NFC");
+        return exactMap.get(lower) ?? indexMap.get(semanticNorm(query));
+      }
+
+      function dotVec(targetIdx, i) {
+        const a = targetIdx * dims, b = i * dims;
+        let dot = 0;
+        for (let j = 0; j < dims; j++) dot += vectors[a + j] * vectors[b + j];
+        return dot / (lengths[targetIdx] * lengths[i]);
+      }
+
+      function nearest(targetIdx, topK) {
+        const n = words.length;
+        const bestIdx = new Int32Array(topK).fill(-1);
+        const bestSim = new Float32Array(topK).fill(-Infinity);
+        for (let i = 0; i < n; i++) {
+          if (i === targetIdx) continue;
+          const sim = dotVec(targetIdx, i);
+          if (sim <= bestSim[topK - 1]) continue;
+          let pos = topK - 1;
+          while (pos > 0 && sim > bestSim[pos - 1]) { bestSim[pos] = bestSim[pos - 1]; bestIdx[pos] = bestIdx[pos - 1]; pos--; }
+          bestSim[pos] = sim; bestIdx[pos] = i;
+        }
+        const out = [];
+        for (let k = 0; k < topK; k++) if (bestIdx[k] !== -1) out.push({ index: bestIdx[k], word: words[bestIdx[k]], similarity: bestSim[k] });
+        return out;
+      }
+
+      function analogy(aQ, bQ, cQ, topK = 15) {
+        const ia = pickIndex(aQ), ib = pickIndex(bQ), ic = pickIndex(cQ);
+        if (ia == null || ib == null || ic == null) return { error: "Un o més mots no existeixen al model." };
+        const target = new Float32Array(dims);
+        let norm = 0;
+        for (let j = 0; j < dims; j++) {
+          const v = vectors[ia * dims + j] - vectors[ib * dims + j] + vectors[ic * dims + j];
+          target[j] = v; norm += v * v;
+        }
+        norm = Math.sqrt(norm) || 1;
+        const exclude = new Set([ia, ib, ic]);
+        const bestIdx = new Int32Array(topK).fill(-1);
+        const bestSim = new Float32Array(topK).fill(-Infinity);
+        for (let i = 0; i < words.length; i++) {
+          if (exclude.has(i)) continue;
+          let dot = 0, base = i * dims;
+          for (let j = 0; j < dims; j++) dot += target[j] * vectors[base + j];
+          const sim = dot / (norm * lengths[i]);
+          if (sim <= bestSim[topK - 1]) continue;
+          let pos = topK - 1;
+          while (pos > 0 && sim > bestSim[pos - 1]) { bestSim[pos] = bestSim[pos - 1]; bestIdx[pos] = bestIdx[pos - 1]; pos--; }
+          bestSim[pos] = sim; bestIdx[pos] = i;
+        }
+        return {
+          resolved: [words[ia], words[ib], words[ic]],
+          results: Array.from({ length: topK }, (_, k) => ({ index: bestIdx[k], word: words[bestIdx[k]], similarity: bestSim[k] })).filter(r => r.index !== -1)
+        };
+      }
+
+      function pca2D(centerIdx, neighborIndices, sampleSize) {
+        const chosen = new Set([centerIdx, ...neighborIndices]);
+        const step = Math.max(1, Math.floor(words.length / sampleSize));
+        for (let i = 0; i < words.length && chosen.size < sampleSize + neighborIndices.length; i += step) chosen.add(i);
+        const idxs = [...chosen];
+        const m = idxs.length;
+        const X = new Float32Array(m * dims);
+        const mean = new Float32Array(dims);
+        for (let r = 0; r < m; r++) {
+          const base = idxs[r] * dims, len = lengths[idxs[r]] || 1;
+          for (let j = 0; j < dims; j++) { const v = vectors[base + j] / len; X[r * dims + j] = v; mean[j] += v; }
+        }
+        for (let j = 0; j < dims; j++) mean[j] /= m;
+        for (let r = 0; r < m; r++) for (let j = 0; j < dims; j++) X[r * dims + j] -= mean[j];
+
+        function powerComp(deflectVec) {
+          let v = new Float32Array(dims);
+          for (let j = 0; j < dims; j++) v[j] = Math.sin(j * 13.37 + (deflectVec ? 1.7 : 0.3));
+          for (let iter = 0; iter < 18; iter++) {
+            const proj = new Float32Array(m);
+            for (let r = 0; r < m; r++) { let s = 0; for (let j = 0; j < dims; j++) s += X[r * dims + j] * v[j]; proj[r] = s; }
+            const nv = new Float32Array(dims);
+            for (let r = 0; r < m; r++) { const p = proj[r]; for (let j = 0; j < dims; j++) nv[j] += X[r * dims + j] * p; }
+            if (deflectVec) {
+              let dot = 0; for (let j = 0; j < dims; j++) dot += nv[j] * deflectVec[j];
+              for (let j = 0; j < dims; j++) nv[j] -= dot * deflectVec[j];
+            }
+            let nrm = 0; for (let j = 0; j < dims; j++) nrm += nv[j] * nv[j];
+            nrm = Math.sqrt(nrm) || 1;
+            for (let j = 0; j < dims; j++) v[j] = nv[j] / nrm;
+          }
+          return v;
+        }
+        const c1 = powerComp(null), c2 = powerComp(c1);
+        const nbSet = new Set(neighborIndices);
+        return idxs.map((idx, r) => {
+          let x = 0, y = 0;
+          for (let j = 0; j < dims; j++) { const val = X[r * dims + j]; x += val * c1[j]; y += val * c2[j]; }
+          return { index: idx, word: words[idx], x, y, role: idx === centerIdx ? "center" : (nbSet.has(idx) ? "neighbor" : "sample") };
+        });
+      }
+
+      self.onmessage = (e) => {
+        const msg = e.data;
+        try {
+          if (msg.type === "init") {
+            const t0 = performance.now();
+            initModel(msg.data);
+            self.postMessage({ type: "loaded", count: words.length, dimensions: dims, elapsedMs: Math.round(performance.now() - t0), sample: words.slice(0, 5000) });
+          } else if (msg.type === "filter") {
+            const q = semanticNorm(msg.query), matches = [];
+            for (let i = 0; i < words.length; i++) {
+              const w = words[i];
+              if (!q || w.toLowerCase().includes(msg.query.toLowerCase()) || semanticNorm(w).includes(q)) {
+                matches.push({ index: i, word: w });
+                if (matches.length >= 2000) break;
+              }
+            }
+            self.postMessage({ type: "filtered", matches });
+          } else if (msg.type === "neighbors") {
+            const t0 = performance.now();
+            const idx = typeof msg.index === "number" ? msg.index : pickIndex(msg.word);
+            if (idx == null || idx < 0 || idx >= words.length) {
+              self.postMessage({ type: "neighbors", index: -1, word: msg.word, variants: [], results: [], elapsedMs: 0 });
+              return;
+            }
+            const variants = (formsMap.get(semanticNorm(words[idx])) || []).map(i => ({ index: i, word: words[i] }));
+            const k = Math.max(1, Math.min(200, msg.topK || 25));
+            self.postMessage({ type: "neighbors", index: idx, word: words[idx], variants, results: nearest(idx, k), elapsedMs: Math.round(performance.now() - t0) });
+          } else if (msg.type === "midpoint") {
+            const ia = pickIndex(msg.a), ib = pickIndex(msg.b);
+            if (ia == null || ib == null) {
+              self.postMessage({ type: "midpoint", error: "Un o dos mots no existeixen al model." });
+            } else {
+              const target = new Float32Array(dims);
+              let norm = 0;
+              const la = lengths[ia] || 1, lb = lengths[ib] || 1;
+              for (let j = 0; j < dims; j++) {
+                const v = vectors[ia * dims + j] / la + vectors[ib * dims + j] / lb;
+                target[j] = v; norm += v * v;
+              }
+              norm = Math.sqrt(norm) || 1;
+              const topK = 15, exclude = new Set([ia, ib]);
+              const bestIdx = new Int32Array(topK).fill(-1), bestSim = new Float32Array(topK).fill(-Infinity);
+              for (let i = 0; i < words.length; i++) {
+                if (exclude.has(i)) continue;
+                let dot = 0, base = i * dims;
+                for (let j = 0; j < dims; j++) dot += target[j] * vectors[base + j];
+                const sim = dot / (norm * lengths[i]);
+                if (sim <= bestSim[topK - 1]) continue;
+                let pos = topK - 1;
+                while (pos > 0 && sim > bestSim[pos - 1]) { bestSim[pos] = bestSim[pos - 1]; bestIdx[pos] = bestIdx[pos - 1]; pos--; }
+                bestSim[pos] = sim; bestIdx[pos] = i;
+              }
+              self.postMessage({
+                type: "midpoint",
+                resolved: [words[ia], words[ib]],
+                results: Array.from({ length: topK }, (_, k) => ({ index: bestIdx[k], word: words[bestIdx[k]], similarity: bestSim[k] })).filter(r => r.index !== -1)
+              });
+            }
+          } else if (msg.type === "compare") {
+            const ia = pickIndex(msg.a), ib = pickIndex(msg.b);
+            if (ia == null || ib == null) {
+              self.postMessage({ type: "compare", error: "Un o dos mots no existeixen al model." });
+            } else {
+              const simAB = dotVec(ia, ib);
+              const nbA = nearest(ia, 25), nbB = nearest(ib, 25);
+              const setA = new Set(nbA.map(r => r.index)), setB = new Set(nbB.map(r => r.index));
+              const shared = nbA.filter(r => setB.has(r.index)).slice(0, 12);
+              const onlyA = nbA.filter(r => !setB.has(r.index)).slice(0, 12);
+              const onlyB = nbB.filter(r => !setA.has(r.index)).slice(0, 12);
+              self.postMessage({ type: "compare", resolved: [words[ia], words[ib]], simAB, shared, onlyA, onlyB });
+            }
+          } else if (msg.type === "analogy") {
+            self.postMessage({ type: "analogy", ...analogy(msg.a, msg.b, msg.c, 15) });
+          } else if (msg.type === "pca") {
+            const t0 = performance.now();
+            self.postMessage({ type: "pca", points: pca2D(msg.centerIdx, msg.neighborIndices, msg.sampleSize), elapsedMs: Math.round(performance.now() - t0) });
+          }
+        } catch (err) {
+          self.postMessage({ type: "error", message: err.message || String(err) });
+        }
+      };
+    `;
+
+    const worker = new Worker(URL.createObjectURL(new Blob([workerCode], { type: "application/javascript" })));
+    const el = id => document.getElementById(id);
+
+    let activeIndex = -1, latestNeighbors = [], activeTab = "table", modelReady = false, currentSourceLabel = "";
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `panel-${activeTab}`));
+        if (activeIndex >= 0 && activeTab === "pca") requestPca();
+      });
+    });
+
+    function setActiveFileLabel(text) {
+      el("pickFileBtn").textContent = text ? `${text} · Canvia` : "Tria un altre .js";
+      el("pickFileBtn").title = text
+        ? `Fitxer actiu: ${text}. Fes clic per carregar un altre .js`
+        : "Selecciona un fitxer .js manualment";
+    }
+
+    function resetUI() {
+      modelReady = false; activeIndex = -1; latestNeighbors = []; pcaPoints = []; pcaHits = [];
+      el("selectedTitle").textContent = "Cap mot seleccionat";
+      el("variantsBar").innerHTML = ""; el("queryMeta").textContent = "";
+      el("neighborsBody").innerHTML = ""; el("wordList").innerHTML = "";
+      el("filterInput").value = ""; el("filterInput").disabled = true;
+      el("pcaTooltip").style.display = "none";
+      setActiveFileLabel("");
+    }
+
+    function renderWords(items) {
+      const frag = document.createDocumentFragment();
+      for (const item of items) {
+        const div = document.createElement("div");
+        div.className = "word-item" + (item.index === activeIndex ? " active" : "");
+        div.textContent = item.word;
+        div.dataset.index = item.index;
+        div.onclick = () => selectIndex(item.index);
+        frag.appendChild(div);
+      }
+      el("wordList").replaceChildren(frag);
+    }
+
+    function selectIndex(index) {
+      activeIndex = index;
+      for (const node of el("wordList").children) node.classList.toggle("active", Number(node.dataset.index) === index);
+      worker.postMessage({ type: "neighbors", index, topK: Number(el("topKInput").value) || 25 });
+    }
+
+    function requestPca() {
+      if (activeIndex < 0) return;
+      const nb = latestNeighbors.slice(0, 25).map(r => r.index);
+      worker.postMessage({ type: "pca", centerIdx: activeIndex, neighborIndices: nb, sampleSize: Number(el("pcaSample").value) || 220 });
+    }
+
+    // PCA 2D amb pan, zoom i tooltip
+    const pcaCanvas = el("pcaCanvas"), pcaCtx = pcaCanvas.getContext("2d"), pcaTooltip = el("pcaTooltip");
+    let pcaPoints = [], pcaHits = [];
+    let pcaCam = { ox: 0, oy: 0, zoom: 1 };
+    let pcaDrag = null, hoveredPoint = null;
+
+    function resetCamera() {
+      pcaCam = { ox: 0, oy: 0, zoom: 1 };
+      drawPca();
+    }
+
+    function drawPca() {
+      const dpr = devicePixelRatio || 1;
+      const w = pcaCanvas.width = pcaCanvas.clientWidth * dpr;
+      const h = pcaCanvas.height = pcaCanvas.clientHeight * dpr;
+      pcaCtx.clearRect(0, 0, w, h);
+      if (!pcaPoints.length) return;
+
+      const xs = pcaPoints.map(p => p.x), ys = pcaPoints.map(p => p.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const pad = 46 * dpr;
+      const baseW = Math.max(1, w - pad * 2), baseH = Math.max(1, h - pad * 2);
+
+      pcaHits = pcaPoints.map(p => {
+        const nx = (p.x - minX) / (maxX - minX || 1);
+        const ny = (p.y - minY) / (maxY - minY || 1);
+        const sx = (pad + nx * baseW - w / 2) * pcaCam.zoom + w / 2 + pcaCam.ox * dpr;
+        const sy = (pad + ny * baseH - h / 2) * pcaCam.zoom + h / 2 + pcaCam.oy * dpr;
+        const r = (p.role === "center" ? 8 : p.role === "neighbor" ? 5.5 : 3.5) * dpr * Math.min(1.5, Math.max(0.85, Math.sqrt(pcaCam.zoom)));
+        return { ...p, sx, sy, r };
+      });
+
+      for (const roleOrder of ["sample", "neighbor", "center"]) {
+        for (const p of pcaHits) {
+          if (p.role !== roleOrder) continue;
+          const isHover = hoveredPoint && hoveredPoint.index === p.index;
+          pcaCtx.beginPath();
+          pcaCtx.arc(p.sx, p.sy, isHover ? p.r * 1.35 : p.r, 0, Math.PI * 2);
+          pcaCtx.fillStyle = p.role === "center" ? "#79d99a" : p.role === "neighbor" ? "#7cc4fa" : "rgba(169,177,183,0.45)";
+          pcaCtx.fill();
+          if (isHover) {
+            pcaCtx.lineWidth = 2 * dpr;
+            pcaCtx.strokeStyle = "#ffffff";
+            pcaCtx.stroke();
+          }
+          if (p.role !== "sample" || pcaCam.zoom >= 1.7 || isHover) {
+            pcaCtx.font = `${11.5 * dpr}px system-ui, sans-serif`;
+            pcaCtx.fillStyle = "#f1f3f4";
+            pcaCtx.fillText(p.word, p.sx + p.r + 4 * dpr, p.sy + 4 * dpr);
+          }
+        }
+      }
+    }
+
+    function hitTestPca(clientX, clientY) {
+      const rect = pcaCanvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      const px = (clientX - rect.left) * dpr, py = (clientY - rect.top) * dpr;
+      for (let i = pcaHits.length - 1; i >= 0; i--) {
+        const p = pcaHits[i];
+        if (Math.hypot(p.sx - px, p.sy - py) <= p.r + 6 * dpr) return p;
+      }
+      return null;
+    }
+
+    pcaCanvas.addEventListener("pointerdown", e => {
+      pcaDrag = { x: e.clientX, y: e.clientY, moved: false };
+    });
+
+    window.addEventListener("pointermove", e => {
+      if (pcaDrag) {
+        const dx = e.clientX - pcaDrag.x, dy = e.clientY - pcaDrag.y;
+        if (Math.hypot(dx, dy) > 4) pcaDrag.moved = true;
+        if (pcaDrag.moved) {
+          pcaCam.ox += dx; pcaCam.oy += dy;
+          pcaDrag.x = e.clientX; pcaDrag.y = e.clientY;
+          pcaTooltip.style.display = "none";
+          drawPca();
+          return;
+        }
+      }
+      const rect = pcaCanvas.getBoundingClientRect();
+      const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+      if (!inside) { hoveredPoint = null; pcaTooltip.style.display = "none"; return; }
+      const hit = hitTestPca(e.clientX, e.clientY);
+      if (hit !== hoveredPoint) { hoveredPoint = hit; drawPca(); }
+      if (hit) {
+        const label = hit.role === "center" ? "mot actiu" : hit.role === "neighbor" ? "veí" : "mostra";
+        pcaTooltip.textContent = `${hit.word} (${label})`;
+        pcaTooltip.style.left = `${e.clientX - rect.left + 12}px`;
+        pcaTooltip.style.top = `${e.clientY - rect.top + 12}px`;
+        pcaTooltip.style.display = "block";
+      } else {
+        pcaTooltip.style.display = "none";
+      }
+    });
+
+    window.addEventListener("pointerup", e => {
+      if (!pcaDrag) return;
+      if (!pcaDrag.moved) {
+        const hit = hitTestPca(e.clientX, e.clientY);
+        if (hit && hit.index !== activeIndex) selectIndex(hit.index);
+      }
+      pcaDrag = null;
+    });
+
+    pcaCanvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const rect = pcaCanvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      const mx = (e.clientX - rect.left) * dpr, my = (e.clientY - rect.top) * dpr;
+      const w = pcaCanvas.width, h = pcaCanvas.height;
+      const prevZoom = pcaCam.zoom;
+      const factor = e.deltaY < 0 ? 1.18 : 0.85;
+      const nextZoom = Math.max(0.5, Math.min(8, prevZoom * factor));
+      const ratio = nextZoom / prevZoom;
+      pcaCam.ox = (pcaCam.ox * dpr + (mx - w / 2 - pcaCam.ox * dpr) * (1 - ratio)) / dpr;
+      pcaCam.oy = (pcaCam.oy * dpr + (my - h / 2 - pcaCam.oy * dpr) * (1 - ratio)) / dpr;
+      pcaCam.zoom = nextZoom;
+      drawPca();
+    }, { passive: false });
+
+    el("recenterPca").addEventListener("click", resetCamera);
+    el("runPca").addEventListener("click", requestPca);
+
+    // Analogies + Enter
+    function triggerAnalogy() {
+      if (!modelReady) return;
+      worker.postMessage({
+        type: "analogy",
+        a: el("anaA").value.trim(),
+        b: el("anaB").value.trim(),
+        c: el("anaC").value.trim()
+      });
+    }
+
+    let activeOp = "analogy";
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeOp = btn.dataset.op;
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b === btn));
+        el("op-analogy").style.display = activeOp === "analogy" ? "" : "none";
+        el("op-midpoint").style.display = activeOp === "midpoint" ? "" : "none";
+        el("op-compare").style.display = activeOp === "compare" ? "" : "none";
+        el("analogyTableWrap").style.display = activeOp === "compare" ? "none" : "";
+        el("compareWrap").style.display = activeOp === "compare" ? "" : "none";
+        el("analogyMeta").textContent = "";
+      });
+    });
+
+    function triggerMidpoint() {
+      if (!modelReady) return;
+      worker.postMessage({ type: "midpoint", a: el("midA").value.trim(), b: el("midB").value.trim() });
+    }
+    function triggerCompare() {
+      if (!modelReady) return;
+      worker.postMessage({ type: "compare", a: el("cmpA").value.trim(), b: el("cmpB").value.trim() });
+    }
+    el("runMidpoint").addEventListener("click", triggerMidpoint);
+    el("runCompare").addEventListener("click", triggerCompare);
+    for (const [ids, fn] of [
+      [["midA", "midB"], triggerMidpoint],
+      [["cmpA", "cmpB"], triggerCompare]
+    ]) {
+      for (const id of ids) {
+        el(id).addEventListener("keydown", e => {
+          if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); fn(); }
+        });
+      }
+    }
+    el("runAnalogy").addEventListener("click", triggerAnalogy);
+
+    for (const id of ["anaA", "anaB", "anaC"]) {
+      el(id).addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.isComposing) {
+          e.preventDefault();
+          triggerAnalogy();
+        }
+      });
+    }
+
+    // Càrrega del model
+    function sendSemanticDataToWorker(label) {
+      currentSourceLabel = label;
+      const data = window.semanticData;
+      window.semanticData = null;
+      if (!data || data.dimensions !== 300 || !Array.isArray(data.words) || !data.words.length || typeof data.vectors !== "string") {
+        resetUI(); el("status").textContent = `${label} no és vàlid — selecciona un .js manualment.`; return;
+      }
+      el("status").textContent = `Decodificant ${label} al worker…`;
+      worker.postMessage({ type: "init", data });
+    }
+
+    function loadScriptFile(src, label, onMissing) {
+      resetUI(); el("status").textContent = `Comprovant ${label}…`;
+      const old = el("semanticModelScript"); if (old) old.remove();
+      const s = document.createElement("script");
+      s.id = "semanticModelScript"; s.src = `${src}?t=${Date.now()}`;
+      s.onload = () => sendSemanticDataToWorker(label);
+      s.onerror = () => { resetUI(); onMissing ? onMissing() : (el("status").textContent = `No s'ha trobat ${label}.`); };
+      document.body.appendChild(s);
+    }
+
+    el("pickFileBtn").addEventListener("click", () => el("fileInput").click());
+    el("fileInput").addEventListener("change", () => {
+      const f = el("fileInput").files?.[0]; if (!f) return;
+      const url = URL.createObjectURL(f); resetUI();
+      const old = el("semanticModelScript"); if (old) old.remove();
+      const s = document.createElement("script"); s.id = "semanticModelScript"; s.src = url;
+      s.onload = () => { URL.revokeObjectURL(url); sendSemanticDataToWorker(f.name); };
+      s.onerror = () => { URL.revokeObjectURL(url); resetUI(); el("status").textContent = `Error carregant ${f.name}.`; };
+      document.body.appendChild(s);
+    });
+
+    let filterTimer = null;
+    el("filterInput").addEventListener("input", () => {
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(() => worker.postMessage({ type: "filter", query: el("filterInput").value.trim() }), 120);
+    });
+    el("topKInput").addEventListener("change", () => { if (activeIndex >= 0) selectIndex(activeIndex); });
+
+    worker.onmessage = e => {
+      const msg = e.data;
+      if (msg.type === "loaded") {
+        modelReady = true;
+        setActiveFileLabel(currentSourceLabel);
+        el("status").textContent = `${msg.count.toLocaleString("ca")} mots · ${msg.dimensions}d (Int8) · ${msg.elapsedMs} ms`;
+        el("filterInput").disabled = false;
+        renderWords(msg.sample.map((word, index) => ({ index, word })));
+      } else if (msg.type === "filtered") {
+        renderWords(msg.matches);
+      } else if (msg.type === "neighbors") {
+        if (msg.index < 0) { el("selectedTitle").textContent = "Mot no trobat"; return; }
+        activeIndex = msg.index; latestNeighbors = msg.results;
+        el("selectedTitle").textContent = msg.word;
+        el("queryMeta").textContent = `${msg.results.length} resultats en ${msg.elapsedMs} ms`;
+
+        el("variantsBar").replaceChildren();
+        for (const v of msg.variants.length > 1 ? msg.variants : []) {
+          const btn = document.createElement("button");
+          btn.type = "button"; btn.className = "variant-btn" + (v.index === activeIndex ? " active" : "");
+          btn.textContent = v.word; btn.onclick = () => selectIndex(v.index);
+          el("variantsBar").appendChild(btn);
+        }
+
+        const frag = document.createDocumentFragment();
+        msg.results.forEach((r, i) => {
+          const pct = Math.max(0, Math.min(100, ((r.similarity + 1) / 2) * 100));
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${i + 1}</td><td><span class="link-word">${esc(r.word)}</span></td><td>${r.similarity.toFixed(4)}</td><td><div class="bar-wrap"><div class="bar" style="width:${pct.toFixed(1)}%"></div></div></td>`;
+          tr.querySelector(".link-word").onclick = () => selectIndex(r.index);
+          frag.appendChild(tr);
+        });
+        el("neighborsBody").replaceChildren(frag);
+
+        if (activeTab === "pca") requestPca();
+      } else if (msg.type === "pca") {
+        pcaPoints = msg.points;
+        el("pcaMeta").textContent = `${pcaPoints.length} punts en ${msg.elapsedMs} ms`;
+        drawPca();
+      } else if (msg.type === "midpoint") {
+        if (msg.error) { el("analogyMeta").textContent = msg.error; el("analogyBody").innerHTML = ""; return; }
+        el("analogyMeta").textContent = `Punt mitjà entre: ${msg.resolved[0]} i ${msg.resolved[1]}`;
+        const frag = document.createDocumentFragment();
+        msg.results.forEach((r, i) => {
+          const pct = Math.max(0, Math.min(100, ((r.similarity + 1) / 2) * 100));
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${i + 1}</td><td><span class="link-word">${esc(r.word)}</span></td><td>${r.similarity.toFixed(4)}</td><td><div class="bar-wrap"><div class="bar" style="width:${pct.toFixed(1)}%"></div></div></td>`;
+          tr.querySelector(".link-word").onclick = () => { document.querySelector('.tab-btn[data-tab="table"]').click(); selectIndex(r.index); };
+          frag.appendChild(tr);
+        });
+        el("analogyBody").replaceChildren(frag);
+      } else if (msg.type === "compare") {
+        if (msg.error) { el("analogyMeta").textContent = msg.error; return; }
+        el("analogyMeta").textContent = `Cosinus(${msg.resolved[0]}, ${msg.resolved[1]}) = ${msg.simAB.toFixed(4)}`;
+        const fillList = (id, items) => {
+          const frag = document.createDocumentFragment();
+          for (const r of items) {
+            const li = document.createElement("li");
+            const span = document.createElement("span");
+            span.className = "link-word";
+            span.textContent = r.word;
+            span.onclick = () => { document.querySelector('.tab-btn[data-tab="table"]').click(); selectIndex(r.index); };
+            li.append(span, ` (${r.similarity.toFixed(3)})`);
+            frag.appendChild(li);
+          }
+          el(id).replaceChildren(frag);
+        };
+        fillList("cmpOnlyA", msg.onlyA);
+        fillList("cmpShared", msg.shared);
+        fillList("cmpOnlyB", msg.onlyB);
+      } else if (msg.type === "analogy") {
+        if (msg.error) { el("analogyMeta").textContent = msg.error; el("analogyBody").innerHTML = ""; return; }
+        el("analogyMeta").textContent = `Resolts: ${msg.resolved[0]} − ${msg.resolved[1]} + ${msg.resolved[2]}`;
+        const frag = document.createDocumentFragment();
+        msg.results.forEach((r, i) => {
+          const pct = Math.max(0, Math.min(100, ((r.similarity + 1) / 2) * 100));
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${i + 1}</td><td><span class="link-word">${esc(r.word)}</span></td><td>${r.similarity.toFixed(4)}</td><td><div class="bar-wrap"><div class="bar" style="width:${pct.toFixed(1)}%"></div></div></td>`;
+          tr.querySelector(".link-word").onclick = () => {
+            document.querySelector('.tab-btn[data-tab="table"]').click();
+            selectIndex(r.index);
+          };
+          frag.appendChild(tr);
+        });
+        el("analogyBody").replaceChildren(frag);
+      } else if (msg.type === "error") {
+        resetUI(); el("status").textContent = `Error: ${msg.message}`;
+      }
+    };
+
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    loadScriptFile("./semantic-model.js", "semantic-model.js", () => {
+      el("status").textContent = "semantic-model.js no trobat a la carpeta — selecciona un .js manualment.";
+    });
+  </script>
+</body>
+</html>
