@@ -1384,7 +1384,7 @@ $("resetConfirm").onclick=()=>{
   window.addEventListener("pageshow",syncTimer);
   window.addEventListener("pagehide",()=>{ if(timerStartedAt===null) saveCurrentRound(); else pauseTimer(); });
   init(true);
-  if(!(dailyRounds[localDay()]?.over||refreshDailyStatus("set"))) restoreSaved();
+  if((dailyRounds[localDay()]?.over||refreshDailyStatus("set"))) restoreSaved();
 })();
 
 /* ==================== 3. WORDLE ==================== */
