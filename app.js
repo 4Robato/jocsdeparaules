@@ -1,3 +1,11 @@
+const MSG={
+  dailySetRecover:"No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.",
+  semanticLoad:"No s'ha pogut carregar el model semàntic.",
+  wiktionaryFail:"No s'ha pogut consultar el Viccionari.",
+  savedRoundRecover:"No s'ha pogut recuperar la partida guardada.",
+  articleCodeGen:"No s'ha pogut generar el codi d'aquest article.",
+  mainImageFail:"No s'ha pogut obtenir la imatge principal."
+};
 const $ = id => document.getElementById(id);
 const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ç/g,"c").replace(/[·’']/g,"").replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
 const semanticNorm = s => s.toLowerCase().normalize("NFD").replace(/c\u0327/g,"ç").replace(/[\u0300-\u036f]/g,"").replace(/[·’']/g,"").replace(/[^a-zç0-9 ]/g,"").replace(/\s+/g," ").trim();
@@ -42,50 +50,54 @@ const sameContextWord=(a,b)=>a.toLowerCase().normalize("NFC")===b.toLowerCase().
 const dailyStatusIds={set:"setDailyStatus",contexto:"cxoDailyStatus",wordle:"wdDailyStatus",pedantle:"pedDailyStatus"};
 const unsavedDailyWins=new Set();
 const dailyWinKey=(game,date)=>`${game}:${date}`;
+const dailyValidators={
+  set(date){
+    const value=localStorage.getItem(`daily_solved_v1_set_${date}`);
+    if(value!==null&&value!=="1") throw new Error("Estat diari invàlid.");
+    return value==="1";
+  },
+  contexto(date){
+    const marker=localStorage.getItem(`daily_solved_v1_contexto_${date}`);
+    if(marker!==null&&marker!=="1") throw new Error("Estat diari invàlid.");
+    let solved=false;
+    const value=localStorage.getItem(`mot_a_mot_ca_daily_v1_${date}`);
+    if(value!==null){
+      const saved=JSON.parse(value);
+      if(!saved||saved.version!==1||!validContextWord(saved.word)||
+        !Array.isArray(saved.guesses)||!saved.guesses.every(validContextWord)||
+        !["","won","revealed"].includes(saved.solution)) throw new Error("Estat diari invàlid.");
+      if(saved.solution==="won"&&!saved.guesses.some(word=>sameContextWord(word,saved.word)))
+        throw new Error("Resultat diari invàlid.");
+      solved=saved.solution==="won";
+    }
+    return solved||marker==="1";
+  },
+  pedantle(date){
+    const value=localStorage.getItem(`viquipedia_ca_daily_v1_${date}`);
+    if(value===null) return false;
+    const saved=JSON.parse(value);
+    if(!saved||saved.version!==1||!["","won","revealed"].includes(saved.solution)) throw new Error("Estat diari invàlid.");
+    return saved.solution==="won";
+  },
+  wordle(date){
+    const value=localStorage.getItem("wd_ca_daily_v1");
+    if(value===null) return false;
+    const saved=JSON.parse(value);
+    if(!saved||typeof saved!=="object"||Array.isArray(saved)) throw new Error("Estat diari invàlid.");
+    const round=saved[date];
+    if(round===undefined) return false;
+    if(!round||typeof round.word!=="string"||!/^[A-ZÇ]{5}$/.test(round.word)||
+      !Array.isArray(round.guesses)||round.guesses.length>6||
+      !round.guesses.every(w=>typeof w==="string"&&/^[A-ZÇ]{5}$/.test(w))||
+      round.guesses.slice(0,-1).includes(round.word)) throw new Error("Estat diari invàlid.");
+    return round.guesses.includes(round.word);
+  }
+};
 function refreshDailyStatus(game){
   const date=localDay(), target=$(dailyStatusIds[game]), key=dailyWinKey(game,date);
   let solved=false, unsaved=unsavedDailyWins.has(key);
   try{
-    if(game==="set"){
-      const value=localStorage.getItem(`daily_solved_v1_${game}_${date}`);
-      if(value!==null&&value!=="1") throw new Error("Estat diari invàlid.");
-      solved=value==="1";
-    }else if(game==="contexto"){
-      const marker=localStorage.getItem(`daily_solved_v1_${game}_${date}`);
-      if(marker!==null&&marker!=="1") throw new Error("Estat diari invàlid.");
-      const value=localStorage.getItem(`mot_a_mot_ca_daily_v1_${date}`);
-      if(value!==null){
-        const saved=JSON.parse(value);
-        if(!saved||saved.version!==1||!validContextWord(saved.word)||
-          !Array.isArray(saved.guesses)||!saved.guesses.every(validContextWord)||
-          !["","won","revealed"].includes(saved.solution)) throw new Error("Estat diari invàlid.");
-        if(saved.solution==="won"&&!saved.guesses.some(word=>sameContextWord(word,saved.word)))
-          throw new Error("Resultat diari invàlid.");
-        solved=saved.solution==="won";
-      }
-      solved=solved||marker==="1";
-    }else if(game==="pedantle"){
-      const value=localStorage.getItem(`viquipedia_ca_daily_v1_${date}`);
-      if(value!==null){
-        const saved=JSON.parse(value);
-        if(!saved||saved.version!==1||!["","won","revealed"].includes(saved.solution)) throw new Error("Estat diari invàlid.");
-        solved=saved.solution==="won";
-      }
-    }else{
-      const value=localStorage.getItem("wd_ca_daily_v1");
-      if(value!==null){
-        const saved=JSON.parse(value);
-        if(!saved||typeof saved!=="object"||Array.isArray(saved)) throw new Error("Estat diari invàlid.");
-        const round=saved[date];
-        if(round!==undefined){
-          if(!round||typeof round.word!=="string"||!/^[A-ZÇ]{5}$/.test(round.word)||
-            !Array.isArray(round.guesses)||round.guesses.length>6||
-            !round.guesses.every(w=>typeof w==="string"&&/^[A-ZÇ]{5}$/.test(w))||
-            round.guesses.slice(0,-1).includes(round.word)) throw new Error("Estat diari invàlid.");
-          solved=round.guesses.includes(round.word);
-        }
-      }
-    }
+    solved=dailyValidators[game](date);
     if(solved) unsavedDailyWins.delete(key);
     unsaved=unsaved&&!solved;
     target.classList.toggle("solved",solved);
@@ -102,6 +114,7 @@ function refreshDailyStatus(game){
     return false;
   }
 }
+
 function dailySaveOutcome(game,date,won,saved){
   const key=dailyWinKey(game,date);
   if(saved) unsavedDailyWins.delete(key);
@@ -175,12 +188,70 @@ function levenshtein(a,b){
   return dp[m][n];
 }
 
+/* ==================== NUCLI COMPARTIT ==================== */
+/* Emmagatzematge unificat: base per substituir els getItem/JSON.parse dispersos. */
+const store = {
+  get(key, validate) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return null;
+      const value = JSON.parse(raw);
+      if (validate && !validate(value)) throw new Error("Dades invàlides a " + key);
+      return value;
+    } catch (error) {
+      console.error("No s'ha pogut llegir " + key + ".", error);
+      return null;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (error) {
+      console.error("No s'ha pogut desar " + key + ".", error);
+      return false;
+    }
+  }
+};
+
+/* Rellotge reutilitzable (base per al SET i futurs jocs amb temps). */
+function createTimer(onTick) {
+  let elapsedMs = 0, startedAt = null, iv = null;
+  const now = () => elapsedMs + (startedAt === null ? 0 : performance.now() - startedAt);
+  return {
+    start() {
+      if (startedAt === null) {
+        startedAt = performance.now();
+        iv = setInterval(() => onTick(Math.floor(now() / 1000)), 250);
+      }
+    },
+    pause() {
+      if (startedAt === null) return;
+      elapsedMs = now(); startedAt = null;
+      clearInterval(iv); iv = null;
+      return Math.floor(elapsedMs / 1000);
+    },
+    reset() { elapsedMs = 0; startedAt = null; clearInterval(iv); iv = null; },
+    seconds() { return Math.floor(now() / 1000); }
+  };
+}
+
+/* Registre únic de jocs: font de veritat per a slugs, pestanyes i selector. */
+const GAMES = [
+  { id: "pedantle",   slug: "viquipedia", title: "Viquipedia" },
+  { id: "connexions", slug: "connexions", title: "Connexions" },
+  { id: "set",        slug: "set",        title: "SET" },
+  { id: "wordle",     slug: "parauleta",  title: "Parauleta" },
+  { id: "contexto",   slug: "mot-a-mot",  title: "Mot a mot" }
+];
+/* ==================== FI NUCLI ==================== */
+
 let activeGame = "pedantle";
 const hub=document.querySelector(".hub");
 const tabs=[...document.querySelectorAll(".tab")];
 const gamePicker=$("gamePicker");
 tabs.forEach(btn=>gamePicker.add(new Option(btn.textContent,btn.dataset.g)));
-const gameSlugs={pedantle:"viquipedia",connexions:"connexions",set:"set",wordle:"parauleta",contexto:"mot-a-mot"};
+const gameSlugs=Object.fromEntries(GAMES.map(g=>[g.id,g.slug]));
 const appearance=document.querySelector(".appearance");
 const themeButtons=[...document.querySelectorAll("[data-theme-choice]")];
 const themeStatus=$("themeStatus");
@@ -236,8 +307,7 @@ document.addEventListener("keydown",event=>{
 function selectGame(btn){
   activeGame = btn.dataset.g;
   gamePicker.value=activeGame;
-  hub.classList.toggle("ped-active",activeGame==="pedantle");
-  hub.classList.toggle("context-active",activeGame==="contexto");
+  hub.dataset.game=activeGame;
   tabs.forEach(b => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + activeGame));
   window.dispatchEvent(new Event("game-selection-changed"));
@@ -1035,22 +1105,27 @@ $("resetConfirm").onclick=()=>{
   ];
   let st={}, idx=0, rem=[], sel=[], solved=[], err=0, over=false, hist=[], emoHist=[], round=0;
   const toast=makeToast($("cxToast"));
+  const migrateLegacyProgress=()=>{
+    const old=JSON.parse(localStorage.getItem("connexions_ca_status_v2")||"{}");
+    const legacy=JSON.parse(localStorage.getItem("connexions_ca_completed_v1")||"[]");
+    if(Array.isArray(legacy)) legacy.forEach(id=>{ old[id]="completed"; });
+    const recent=JSON.parse(localStorage.getItem("cx_ca_v2")||"{}");
+    const migrated={...old};
+    Object.entries(recent).forEach(([id,status])=>{
+      const target=id==="p3"?"p4":id==="p4"?"p5":id;
+      if(migrated[target]!=="completed") migrated[target]=status;
+    });
+    return migrated;
+  };
   try{
     const saved=localStorage.getItem(KEY);
     if(saved!==null) st=JSON.parse(saved)||{};
     else {
-      const old=JSON.parse(localStorage.getItem("connexions_ca_status_v2")||"{}");
-      const legacy=JSON.parse(localStorage.getItem("connexions_ca_completed_v1")||"[]");
-      if(Array.isArray(legacy)) legacy.forEach(id=>{ old[id]="completed"; });
-      const recent=JSON.parse(localStorage.getItem("cx_ca_v2")||"{}");
-      st={...old};
-      Object.entries(recent).forEach(([id,status])=>{
-        const target=id==="p3"?"p4":id==="p4"?"p5":id;
-        if(st[target]!=="completed") st[target]=status;
-      });
+      st=migrateLegacyProgress();
       localStorage.setItem(KEY,JSON.stringify(st));
     }
   }catch(error){ console.error("No s'ha pogut recuperar el progrés de Connexions.",error); $("cxStorageStatus").textContent="No s'ha pogut recuperar o desar el progrés en aquest navegador."; }
+
   const save=()=>saveProgress(KEY,st,"cxStorageStatus");
   const label=p=> (st[p.id]==="completed"?"✓ ":st[p.id]==="failed"?"✕ ":"· ")+p.title;
   const refreshSel=()=>{ Array.from($("cxSel").options).forEach((o,i)=>o.textContent=label(PUZZLES[i])); const b=$("cxBadge"),s=st[PUZZLES[idx].id]; b.className="badge"+(s==="completed"?" ok":s==="failed"?" err":""); b.textContent=s==="completed"?"FET":s==="failed"?"NO ENCERTAT":""; };
@@ -1130,6 +1205,8 @@ $("resetConfirm").onclick=()=>{
       if(isSet(cards[i],cards[j],cards[k])) all.push([i,j,k]);
     return all;
   };
+  const sortFound=found=>found.sort((a,b)=>(Math.min(...a.cards.map(c=>c.number))*10+a.cards.reduce((s,c)=>s+c.number,0))-(Math.min(...b.cards.map(c=>c.number))*10+b.cards.reduce((s,c)=>s+c.number,0))||a.ord-b.ord);
+  const foundFromKeys=(board,keyList)=>sortFound(keyList.map((key,index)=>({cards:key.split("-").map(Number).map(i=>board[i]).sort((a,b)=>a.number-b.number),ord:index})));
   const validateRound=saved=>{
     const validCard=card=>card&&COLS.includes(card.color)&&SHPS.includes(card.shape)&&
       NUMS.includes(card.number)&&SHDS.includes(card.shading);
@@ -1163,7 +1240,7 @@ $("resetConfirm").onclick=()=>{
   catch(error){
     dailyStorageReady=false;
     console.error("No s'ha pogut recuperar el progrés diari del SET.",error);
-    $("setStorageStatus").textContent="No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.";
+    $("setStorageStatus").textContent=MSG.dailySetRecover;
   }
   const elapsedMilliseconds=()=>elapsedMs+(timerStartedAt===null?0:performance.now()-timerStartedAt);
   const elapsedSeconds=()=>Math.floor(elapsedMilliseconds()/1000);
@@ -1191,7 +1268,7 @@ $("resetConfirm").onclick=()=>{
   const saveDailyRound=()=>{
     if(!boardDay||board.length!==12) return true;
     if(!dailyStorageReady){
-      $("setStorageStatus").textContent="No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.";
+      $("setStorageStatus").textContent=MSG.dailySetRecover;
       return false;
     }
     dailyRounds[boardDay]=roundState();
@@ -1227,7 +1304,7 @@ $("resetConfirm").onclick=()=>{
           const [a,b,c]=sel, k=[...sel].sort((a,b)=>a-b).join("-");
           if(isSet(board[a],board[b],board[c])&&!keys.has(k)){
             keys.add(k); found.push({cards:[board[a],board[b],board[c]].sort((x,y)=>x.number-y.number),ord:ord++});
-            found.sort((x,y)=>(Math.min(...x.cards.map(z=>z.number))*10+x.cards.reduce((s,z)=>s+z.number,0))-(Math.min(...y.cards.map(z=>z.number))*10+y.cards.reduce((s,z)=>s+z.number,0))||x.ord-y.ord);
+            sortFound(found);
             $("setMsg").textContent=`Set ${found.length} de ${sets.length} trobat!`;
             if(found.length>=sets.length){ over=true; pauseTimer(false); $("setMsg").textContent=`Completat en ${formatTime(sec)}!`; }
           } else $("setMsg").textContent=keys.has(k)?"Ja trobat":"No és un SET";
@@ -1269,17 +1346,12 @@ $("resetConfirm").onclick=()=>{
     found=[]; keys.clear(); sel=[]; over=false; ord=0; sec=0; elapsedMs=0;
     if(savedDaily){
       keys=new Set(savedDaily.keys); sel=[...savedDaily.sel]; over=savedDaily.over; sec=savedDaily.sec; ord=savedDaily.keys.length;
-      found=savedDaily.keys.map((key,index)=>({
-        cards:key.split("-").map(Number).map(i=>board[i]).sort((a,b)=>a.number-b.number),
-        ord:index
-      }));
-      found.sort((a,b)=>(Math.min(...a.cards.map(card=>card.number))*10+a.cards.reduce((sum,card)=>sum+card.number,0))-
-        (Math.min(...b.cards.map(card=>card.number))*10+b.cards.reduce((sum,card)=>sum+card.number,0))||a.ord-b.ord);
+      found=foundFromKeys(board,savedDaily.keys);
     }
     elapsedMs=sec*1000;
     $("setTime").textContent=formatTime(sec);
     $("setMsg").textContent=over?`Completat en ${formatTime(sec)}!`:"Tria 3 cartes.";
-    $("setStorageStatus").textContent=dailyStorageReady?"":"No s'ha pogut recuperar el progrés diari del SET; els canvis no es desaran.";
+    $("setStorageStatus").textContent=dailyStorageReady?"":MSG.dailySetRecover;
     render();
     if(daily) saveDailyRound();
     else saveRound();
@@ -1291,12 +1363,7 @@ $("resetConfirm").onclick=()=>{
       if(!saved){ $("setStorageStatus").textContent="No hi ha cap partida del SET guardada."; return; }
       pauseTimer(false);
       board=saved.board; sets=saved.sets; keys=new Set(saved.keys); sel=saved.sel;
-      found=saved.keys.map((key,index)=>({
-        cards:key.split("-").map(Number).map(i=>board[i]).sort((a,b)=>a.number-b.number),
-        ord:index
-      }));
-      found.sort((a,b)=>(Math.min(...a.cards.map(card=>card.number))*10+a.cards.reduce((sum,card)=>sum+card.number,0))-
-        (Math.min(...b.cards.map(card=>card.number))*10+b.cards.reduce((sum,card)=>sum+card.number,0))||a.ord-b.ord);
+      found=foundFromKeys(board,saved.keys);
       over=saved.over; sec=saved.sec; elapsedMs=sec*1000; ord=saved.keys.length; boardDay=null;
       showGameMode("setMode","habitual"); $("setToday").disabled=false; $("setSaved").disabled=true;
       refreshDailyStatus("set");
@@ -1659,7 +1726,7 @@ $("resetConfirm").onclick=()=>{
             else { busy=false; shakeBoard(); return toast("No s'ha trobat en català al Viccionari"); }
           }catch(error){
             if(current!==round) return;
-            console.error("No s'ha pogut consultar el Viccionari.",error); busy=false;
+            console.error(MSG.wiktionaryFail,error); busy=false;
             return toast(isRateLimited(error)?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut consultar el diccionari",3500);
           }
           busy=false;
@@ -1687,7 +1754,7 @@ $("resetConfirm").onclick=()=>{
       start(saved.word,"saved","",saved);
     }catch(error){
       console.error("No s'ha pogut recuperar la partida guardada de Parauleta.",error);
-      $("wdStorageStatus").textContent="No s'ha pogut recuperar la partida guardada.";
+      $("wdStorageStatus").textContent=MSG.savedRoundRecover;
     }
   };
   $("wdSaved").onclick=restoreSaved;
@@ -1830,7 +1897,7 @@ $("resetConfirm").onclick=()=>{
       render();
       if(!saved&&saveInitial) saveRoundProgress();
     }catch(error){
-      console.error("No s'ha pogut carregar el model semàntic.",error);
+      console.error(MSG.semanticLoad,error);
       setHint(saved?"No s'ha pogut recuperar la partida diària desada.":"No s'ha pogut carregar el model semàntic. Torna a generar el fitxer del joc.");
     }
   }
@@ -1860,7 +1927,7 @@ $("resetConfirm").onclick=()=>{
         saveRoundProgress();
       }catch(error){
         if(current!==round||solved) return;
-        console.error("No s'ha pogut consultar el Viccionari.",error);
+        console.error(MSG.wiktionaryFail,error);
         setHint(isRateLimited(error)?"El Viccionari ha limitat les peticions. Torna-ho a provar més tard.":"No s'ha pogut consultar el Viccionari. Comprova la connexió i torna-ho a provar.");
       }finally{
         if(current===round&&!solved) $("cxoSend").disabled=false;
@@ -1988,7 +2055,7 @@ $("resetConfirm").onclick=()=>{
       startRound(saved.word,null,"habitual",saved);
     }catch(error){
       console.error("No s'ha pogut recuperar la partida guardada de Mot a mot.",error);
-      $("cxoStorageStatus").textContent="No s'ha pogut recuperar la partida guardada.";
+      $("cxoStorageStatus").textContent=MSG.savedRoundRecover;
     }
   };
   $("cxoSaved").onclick=restoreSaved;
@@ -2083,7 +2150,7 @@ $("resetConfirm").onclick=()=>{
     tries=saved.tries; hits=saved.hits; hist=saved.hist.map(item=>item.pista?{...item,rev:Array.isArray(item.rev)?item.rev.filter(x=>typeof x==="string"):[]}:({...item,n:item.n??1})); solution=saved.solution; solved=!!solution;
     render(); $("pedSend").disabled=solved; $("pedReveal").disabled=solved;
     if(pageId!==null){ $("pedShareCode").value=encodeArticleCode(pageId); $("pedCopyCode").disabled=false; }
-    else $("pedShareStatus").textContent="No s'ha pogut generar el codi d'aquest article.";
+    else $("pedShareStatus").textContent=MSG.articleCodeGen;
     if(solved){
       renderSolution();
       showArticleSource(title);
@@ -2339,8 +2406,8 @@ $("resetConfirm").onclick=()=>{
       img.src=url.href; target.append(img,link);
     }catch(error){
       if(current!==round) return;
-      console.error("No s'ha pogut obtenir la imatge principal.",error);
-      target.textContent="No s'ha pogut obtenir la imatge principal.";
+      console.error(MSG.mainImageFail,error);
+      target.textContent=MSG.mainImageFail;
     }
   }
 
@@ -2388,7 +2455,7 @@ $("resetConfirm").onclick=()=>{
       tokens=tokenize((tmp.textContent||"").replace(/\s+/g," ").trim().slice(0,2200));
       render(); $("pedSend").disabled=false; $("pedReveal").disabled=false;
       if(validPageId(d.parse.pageid)){ pageId=d.parse.pageid; $("pedShareCode").value=encodeArticleCode(pageId); $("pedCopyCode").disabled=false; }
-      else $("pedShareStatus").textContent="No s'ha pogut generar el codi d'aquest article.";
+      else $("pedShareStatus").textContent=MSG.articleCodeGen;
       save();
     }catch(error){
       if(current!==round) return;
@@ -2444,7 +2511,7 @@ $("resetConfirm").onclick=()=>{
     } else {
       let model=null;
       try{ model=getSemanticModel(); }
-      catch(error){ console.error("No s'ha pogut carregar el model semàntic.",error); semanticError=true; }
+      catch(error){ console.error(MSG.semanticLoad,error); semanticError=true; }
       const missingWords=new Set(missing.map(([w])=>w));
       const matchedKindsByWord=new Map([...words.keys()].map(w=>[w,new Map()])), priority={sem:1,sim:2,syn:3};
       const recordMatch=(w,hn,kind)=>{
@@ -2508,7 +2575,7 @@ $("resetConfirm").onclick=()=>{
           simHits?`${simHits} ${simHits===1?"semblant":"semblants"} en l'escriptura`:"",
           semHits?`${semHits} ${semHits===1?"possible relació semàntica":"possibles relacions semàntiques"}`:"",
           synonymLimited?"El Viccionari ha limitat les peticions de sinònims.":synonymError?"No s'han pogut consultar els sinònims.":"",
-          semanticError?"No s'ha pogut carregar el model semàntic.":"",
+          semanticError?MSG.semanticLoad:"",
           !totalCount&&!synHits&&!simHits&&!semHits&&!synonymError&&!semanticError?"Cap coincidència. Prova un altre mot.":""].filter(Boolean);
         if(hist[0]===latestEntry&&currentFeedback===feedbackSequence) feedback(details.join(" · "),totalCount?"hit":synHits||simHits||semHits?"similar":"");
         render(); save();

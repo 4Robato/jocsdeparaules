@@ -16,7 +16,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:clip;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
 .hub{position:sticky;top:0;z-index:200;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;align-items:center;justify-content:center;gap:8px}
-.hub.ped-active,.hub.context-active{position:relative}
+.hub[data-game="pedantle"],.hub[data-game="contexto"]{position:relative}
 .nav{display:flex;flex:0 1 720px;min-width:0;gap:4px;background:var(--bg);padding:4px;border-radius:10px;border:1px solid var(--line);max-width:720px;overflow-x:auto}
 .game-picker{display:none}
 .tab{flex:1 0 auto;border:0;background:0;color:var(--muted);font:700 .82rem/1 inherit;padding:9px 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
@@ -370,7 +370,7 @@ html[data-theme="dark"] .blk.sem,
     <button id="loadingRetry" class="btn pri" type="button" hidden>Torna-ho a provar</button>
   </div>
 </div>
-<div class="hub ped-active">
+<div class="hub" data-game="pedantle">
   <nav class="nav" aria-label="Selector de jocs">
     <button class="tab active" data-g="pedantle">Viquipèdia</button>
     <button class="tab" data-g="connexions">Connexions</button>
