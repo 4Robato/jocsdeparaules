@@ -1384,7 +1384,7 @@ $("resetConfirm").onclick=()=>{
   window.addEventListener("pageshow",syncTimer);
   window.addEventListener("pagehide",()=>{ if(timerStartedAt===null) saveCurrentRound(); else pauseTimer(); });
   init(true);
-  if(dailyRounds[localDay()]?.over||refreshDailyStatus("set")) restoreSaved();
+  if(!(dailyRounds[localDay()]?.over||refreshDailyStatus("set"))) restoreSaved();
 })();
 
 /* ==================== 3. WORDLE ==================== */
@@ -1760,7 +1760,7 @@ $("resetConfirm").onclick=()=>{
   $("wdSaved").onclick=restoreSaved;
   $("wdNextBtn").onclick=startWiki; $("wdResBtn").onclick=showEnd;
   startDaily();
-  if(refreshDailyStatus("wordle")) restoreSaved();
+  if(!refreshDailyStatus("wordle")) restoreSaved();
 })();
 
 /* ==================== 4. TROBA EL MOT ==================== */
@@ -2060,7 +2060,7 @@ $("resetConfirm").onclick=()=>{
   };
   $("cxoSaved").onclick=restoreSaved;
   $("cxoToday").onclick();
-  if(refreshDailyStatus("contexto")) restoreSaved();
+  if(!refreshDailyStatus("contexto")) restoreSaved();
 })();
 
 /* ==================== 5. VIQUIPÈDIA ==================== */
@@ -2764,7 +2764,7 @@ $("resetConfirm").onclick=()=>{
     }
   };
   $("pedToday").onclick();
-  if(refreshDailyStatus("pedantle")) $("pedSaved").onclick();
+  if(!refreshDailyStatus("pedantle")) $("pedSaved").onclick();
 })();
 getSemanticModel();
 refreshDailyStatuses();
