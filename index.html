@@ -329,6 +329,36 @@ html[data-theme="dark"] .blk.sem,
     width: 100%;
   }
 </style>
+  <style id="cxo-controls-equal-height">
+    .cxo-controls, .cxo-toolbar, .cxo-bar, #cxoControls {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .cxo-controls > select, .cxo-controls > button,
+    .cxo-toolbar > select, .cxo-toolbar > button,
+    .cxo-bar > select, .cxo-bar > button,
+    #cxoControls > select, #cxoControls > button {
+      height: auto;
+      min-height: 54px;
+      box-sizing: border-box;
+    }
+    .cxo-controls > select, .cxo-toolbar > select, .cxo-bar > select, #cxoControls > select {
+      flex: 1 1 auto;
+    }
+  </style>
+  <style id="row-act-equal-height">
+    .row-act {
+      display: flex;
+      align-items: stretch;
+    }
+    .row-act > select,
+    .row-act > button {
+      height: auto;
+      align-self: stretch;
+      box-sizing: border-box;
+    }
+  </style>
 </head>
 <body>
 <div id="loadingScreen" role="status" aria-live="polite">
